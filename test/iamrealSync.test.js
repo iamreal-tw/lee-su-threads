@@ -64,6 +64,27 @@ it('applies owner settings per full ID, platform and name, including historical 
   expect((await downloadIndex(files([card(other), selected], settings), undefined, now)).authors.size).toBe(0);
 });
 
+it('keeps each published count when two redacted histories look identical', async () => {
+  const summary = [id, other].map((fullId, i) => {
+    const row = card(fullId);
+    row.accounts.threads = [
+      { username: null, from: '2026-11-02', to: '2026-11-05' },
+      { username: null, from: '2026-11-09', to: '2026-11-28' },
+      { username: 'alice', from: '2026-11-28', to: null },
+    ];
+    row.switch_count = { threads: i + 1 };
+    return row;
+  });
+  const visible = async settings => {
+    const index = await downloadIndex(files(summary, lines(settings)), undefined, now);
+    return index.authors.get('alice')?.map(c => [c.id, c.switches]) ?? [];
+  };
+  expect(await visible([])).toEqual([[other, 2], [id, 1]]);
+  expect(await visible([setting(id)])).toEqual([[id, 1]]);
+  expect(await visible([setting(null)])).toEqual([]);
+  expect(await visible([])).toEqual([[other, 2], [id, 1]]);
+});
+
 it.each([429, 500, 206])('rejects HTTP %i without trying a different summary', async status => {
   const request = vi.fn(async url => url.includes('/summary/') ? new Response('', { status }) : new Response(''));
   await expect(downloadIndex(request, undefined, now)).rejects.toThrow();
