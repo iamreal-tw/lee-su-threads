@@ -3,10 +3,11 @@ import { username, taiwanDate, DAY, isFresh } from './index.js';
 
 export const MAX_AUTHORS_PER_READ = 50;
 
-export function authorOf(time, post = findPostContainer(time)) {
+function authorRow(time) {
   const { pathname } = time.ownerDocument.location;
   if (/^\/activity(?:\/|$)|\/(?:followers|following|likes)\/?$/.test(pathname) ||
       time.closest('[role="dialog"], dialog, [hidden], [aria-hidden="true"]')) return null;
+  const post = findPostContainer(time);
   if (!post || isUserListContext(post)) return null;
   const path = time.closest('a')?.getAttribute('href') || '';
   const permalink = path.match(/^\/@([\w.]+)\/post\//)?.[1]?.toLowerCase();
@@ -31,11 +32,15 @@ export function authorOf(time, post = findPostContainer(time)) {
     }
     if (names.size) {
       const [name] = names;
-      return names.size === 1 && (!permalink || permalink === name) ? name : null;
+      return names.size === 1 && (!permalink || permalink === name) ? { name, row } : null;
     }
     if (!permalink || row === post) break;
   }
   return null;
+}
+
+export function authorOf(time) {
+  return authorRow(time)?.name ?? null;
 }
 
 function anchor(time) {
@@ -132,7 +137,7 @@ export function watchFeed({ read, render, status, accounts }) {
       tracked.delete(time);
     }
     const pending = [];
-    const posts = new Set();
+    const rows = new Set();
     for (const time of document.querySelectorAll('time')) {
       if (!tracked.has(time)) {
         tracked.set(time, {});
@@ -140,13 +145,12 @@ export function watchFeed({ read, render, status, accounts }) {
       }
       const entry = tracked.get(time);
       if (!entry.visible) continue;
-      const post = findPostContainer(time);
-      const name = authorOf(time, post);
-      if (!name || (accounts && !accounts.has(name)) || posts.has(post)) {
+      const { name, row } = authorRow(time) ?? {};
+      if (!name || (accounts && !accounts.has(name)) || rows.has(row)) {
         if (entry.name) remove(entry);
         continue;
       }
-      posts.add(post);
+      rows.add(row);
       if (name === entry.name && (!entry.badge || entry.badge.host.previousSibling === anchor(time))) continue;
       remove(entry);
       entry.name = name;

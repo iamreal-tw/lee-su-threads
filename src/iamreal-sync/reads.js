@@ -10,7 +10,7 @@ export function listenForReads(runtime, sync, accounts) {
         names.some(name => !accounts.has(name))) return false;
 
     // Only the sync controller can decide whether the snapshot is still current.
-    Promise.resolve().then(() => sync.read(names, details, version)).then(respond, () => respond(null));
+    sync.read(names, details, version).then(respond, () => respond(null));
     return true;
   });
 }

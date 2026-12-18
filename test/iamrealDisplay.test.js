@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
+import { createSync } from '../src/lib/iamreal/sync.js';
 import { messages } from '../src/iamreal-sync/displayMessages.js';
 import { listenForReads } from '../src/iamreal-sync/reads.js';
 
@@ -12,8 +13,12 @@ afterEach(() => {
 it('only forwards bounded, allowlisted requests from this extension in a top-level Threads tab', async () => {
   let dispatch;
   const runtime = { id: 'test', onMessage: { addListener: fn => { dispatch = fn; } } };
-  const snapshot = { version: 'v1', synced: 123, asOf: null, rows: [] };
-  const sync = { read: vi.fn().mockResolvedValue(snapshot) };
+  const meta = { version: 'v1', synced: Date.now(), asOf: null };
+  const database = { current: async () => meta, read: vi.fn().mockResolvedValue([]) };
+  const sync = createSync({
+    storage: { get: async () => ({ iamreal: { enabled: true, version: 'v1' } }) },
+    database,
+  });
   listenForReads(runtime, sync, new Set(['alice', 'bob']));
   const tab = { id: 'test', url: 'https://www.threads.com/@alice/post/1', tab: { id: 3 }, frameId: 0 };
   const request = { type: 'IAMREAL_READ', names: ['alice', 'bob'], details: false, version: 'v1' };
@@ -26,11 +31,14 @@ it('only forwards bounded, allowlisted requests from this extension in a top-lev
     { names: Array(51).fill('alice') }, { details: true }, { details: 1 }, { version: null }]) {
     expect(dispatch({ ...request, ...override }, tab, respond)).toBe(false);
   }
-  expect(sync.read).not.toHaveBeenCalled();
+  expect(database.read).not.toHaveBeenCalled();
+  expect(dispatch({ ...request, version: 'stale' }, tab, respond)).toBe(true);
+  await vi.waitFor(() => expect(respond).toHaveBeenCalledWith(null));
+  expect(database.read).not.toHaveBeenCalled();
   expect(dispatch(request, tab, respond)).toBe(true);
-  await vi.waitFor(() => expect(respond).toHaveBeenCalledWith(snapshot));
-  expect(sync.read).toHaveBeenCalledWith(['alice', 'bob'], false, 'v1');
-  sync.read.mockRejectedValueOnce(new Error('unavailable'));
+  await vi.waitFor(() => expect(respond).toHaveBeenCalledWith({ ...meta, rows: [] }));
+  expect(database.read).toHaveBeenCalledWith(['alice', 'bob'], false);
+  database.read.mockRejectedValueOnce(new Error('unavailable'));
   expect(dispatch({ ...request, details: true, names: ['alice'] }, tab, respond)).toBe(true);
   await vi.waitFor(() => expect(respond).toHaveBeenLastCalledWith(null));
 });
