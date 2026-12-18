@@ -38,8 +38,9 @@ function generate(size) {
     if (i % 50 === 49) settings.push({ platform: 'threads', username, only: null, date: last });
     else faces.push({ scoped_id, face: 'bear' });
   }
-  cards.sort((a, b) => a.scoped_id < b.scoped_id ? -1 : 1);
-  faces.sort((a, b) => a.scoped_id < b.scoped_id ? -1 : 1);
+  const byId = (a, b) => a.scoped_id.localeCompare(b.scoped_id);
+  cards.sort(byId);
+  faces.sort(byId);
   jsonl('/' + size + '/summary.jsonl', cards);
   jsonl('/' + size + '/account-owner-settings.jsonl', settings);
   jsonl('/' + size + '/face-map.jsonl', [{ as_of: '2026-02-01T00:00:00.000Z' }, ...faces]);
@@ -52,7 +53,7 @@ jsonl('/faces/index.jsonl', [{ code: 'bear', name: '台灣黑熊', credit: '島�
 console.log('PNG bytes', png.length);
 
 const server = createServer((req, res) => {
-  const path = new URL(req.url, 'http://127.0.0.1').pathname;
+  const path = req.url.split('?')[0];
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Content-Security-Policy', "default-src 'self'; img-src data:; style-src 'unsafe-inline'");
   if (path === '/') {

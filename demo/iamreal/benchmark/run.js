@@ -8,7 +8,8 @@ import { messages } from '../../../src/iamreal-sync/displayMessages.js';
 
 const now = () => performance.now();
 const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
-const names = Array.from({ length: 20 }, (_, i) => 'sample_' + String(i).padStart(5, '0'));
+const batchAt = offset => Array.from({ length: 20 }, (_, i) => 'sample_' + String(offset + i).padStart(5, '0'));
+const names = batchAt(0);
 const translate = (key, value) => messages.zh_TW['proof_' + key].replace('$1', value);
 
 function stats(samples) {
@@ -56,58 +57,79 @@ async function badge(db, name) {
     status() {},
     render: (item, load) => createBadge(item, load, translate, location.origin),
   });
-  const start = now();
-  document.querySelector('main').append(article);
-  while (!article.querySelector('.iamreal-badge')) {
-    if (now() - start > 5000) throw Error('Badge did not appear');
+  try {
+    const start = now();
+    document.querySelector('main').append(article);
+    while (!article.querySelector('.iamreal-badge')) {
+      if (now() - start > 5000) throw Error('Badge did not appear');
+      await frame();
+    }
     await frame();
+    return now() - start;
+  } finally {
+    stop();
+    article.remove();
   }
-  await frame();
-  const elapsed = now() - start;
-  stop();
-  article.remove();
-  return elapsed;
+}
+
+async function withDatabase(name, measure) {
+  const db = await openDatabase(name);
+  try {
+    return await measure(db);
+  } finally {
+    db.close();
+  }
+}
+
+async function measureBuilds(dbName, size) {
+  const downloads = [], builds = [];
+  for (let i = 0; i < 5; i++) {
+    await withDatabase(dbName, async db => {
+      await replace(db);
+      const { request, ms } = await download(size);
+      downloads.push(ms);
+      const start = now();
+      const index = await downloadIndex(request, new AbortController().signal, Date.now(), downloadArtwork);
+      if (index.authors.size !== size * 0.98 || index.faces.size !== 1) throw Error('Incomplete index');
+      await replace(db, index, { size });
+      builds.push(now() - start);
+    });
+  }
+  return { downloadMs: stats(downloads), buildMs: stats(builds) };
+}
+
+async function measureReads(dbName, size) {
+  const reopen = [], batches = [], badges = [];
+  for (let i = 0; i < 20; i++) {
+    const start = now();
+    await withDatabase(dbName, async db => {
+      if ((await readCurrentMeta(db)).size !== size || (await lookup(db, names, false)).length !== 20) {
+        throw Error('Restore failed');
+      }
+      reopen.push(now() - start);
+    });
+  }
+  await withDatabase(dbName, async db => {
+    for (let i = 0; i < 100; i++) {
+      const batch = batchAt(i * (size / 100));
+      const start = now();
+      if ((await lookup(db, batch, false)).length !== 20) throw Error('Batch missed');
+      batches.push(now() - start);
+    }
+    for (const name of names) badges.push(await badge(db, name));
+  });
+  return { reopenMs: stats(reopen), batchMs: stats(batches), badgeMs: stats(badges) };
 }
 
 async function run(size) {
-  const result = { size };
   const dbName = 'local-iamreal-benchmark-' + size;
-  const downloadMs = [], buildMs = [], reopenMs = [], batchMs = [], badgeMs = [];
-  for (let i = 0; i < 5; i++) {
-    const db = await openDatabase(dbName);
-    await replace(db);
-    const { request, ms } = await download(size);
-    downloadMs.push(ms);
-    const start = now();
-    const index = await downloadIndex(request, new AbortController().signal, Date.now(), downloadArtwork);
-    if (index.authors.size !== size * 0.98 || index.faces.size !== 1) throw Error('Incomplete index');
-    await replace(db, index, { size });
-    buildMs.push(now() - start);
-    db.close();
+  try {
+    const builds = await measureBuilds(dbName, size);
+    const reads = await measureReads(dbName, size);
+    return { size, ...builds, ...reads };
+  } finally {
+    indexedDB.deleteDatabase(dbName);
   }
-  for (let i = 0; i < 20; i++) {
-    const start = now();
-    const db = await openDatabase(dbName);
-    if ((await readCurrentMeta(db)).size !== size || (await lookup(db, names, false)).length !== 20) {
-      throw Error('Restore failed');
-    }
-    reopenMs.push(now() - start);
-    db.close();
-  }
-  const db = await openDatabase(dbName);
-  for (let i = 0; i < 100; i++) {
-    const batch = names.map((_, j) => 'sample_' + String(i * (size / 100) + j).padStart(5, '0'));
-    const start = now();
-    if ((await lookup(db, batch, false)).length !== 20) throw Error('Batch missed');
-    batchMs.push(now() - start);
-  }
-  for (const name of names) badgeMs.push(await badge(db, name));
-  db.close();
-  indexedDB.deleteDatabase(dbName);
-  for (const [key, values] of Object.entries({ downloadMs, buildMs, reopenMs, batchMs, badgeMs })) {
-    result[key] = stats(values);
-  }
-  return result;
 }
 
 async function main() {
