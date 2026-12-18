@@ -3,8 +3,10 @@ import { username, taiwanDate, DAY, isFresh } from './index.js';
 
 export const MAX_AUTHORS_PER_READ = 50;
 
-export function authorOf(time) {
-  if (/^\/activity(?:\/|$)/.test(time.ownerDocument.location.pathname) || time.closest('[role="dialog"]')) return null;
+function authorRow(time) {
+  const { pathname } = time.ownerDocument.location;
+  if (/^\/activity(?:\/|$)|\/(?:followers|following|likes)\/?$/.test(pathname) ||
+      time.closest('[role="dialog"], dialog, [hidden], [aria-hidden="true"]')) return null;
   const post = findPostContainer(time);
   if (!post || isUserListContext(post)) return null;
   const path = time.closest('a')?.getAttribute('href') || '';
@@ -19,18 +21,26 @@ export function authorOf(time) {
       const name = username(a.getAttribute('href').match(/^\/@([\w.]+)(?:[?#]|$)/)?.[1]);
       if (!name || findPostContainer(a) !== post) continue;
       // A mention can have its @ inside the link or immediately before it.
-      if (a.textContent.trim().startsWith('@') || a.previousSibling?.textContent?.trimEnd().endsWith('@')) continue;
+      const label = a.textContent.trim();
+      if (label.startsWith('@') || a.previousSibling?.textContent?.trimEnd().endsWith('@')) continue;
       if (!permalink && (a.parentElement !== row ||
           !(a.compareDocumentPosition(time) & a.DOCUMENT_POSITION_FOLLOWING))) continue;
+      // React can replace the visible handle before either link changes.
+      const displayed = username(label);
+      if (displayed && displayed !== name) return null;
       names.add(name);
     }
     if (names.size) {
       const [name] = names;
-      return names.size === 1 && (!permalink || permalink === name) ? name : null;
+      return names.size === 1 && (!permalink || permalink === name) ? { name, row } : null;
     }
     if (!permalink || row === post) break;
   }
   return null;
+}
+
+export function authorOf(time) {
+  return authorRow(time)?.name ?? null;
 }
 
 function anchor(time) {
@@ -39,7 +49,7 @@ function anchor(time) {
 
 // The page never receives a list of proofs. Only visible time elements can
 // initiate a local lookup; history is requested separately on interaction.
-export function watchFeed({ read, render, status }) {
+export function watchFeed({ read, render, status, accounts }) {
   const tracked = new Map();
   let disposed = false;
   let revision = 0;
@@ -127,6 +137,7 @@ export function watchFeed({ read, render, status }) {
       tracked.delete(time);
     }
     const pending = [];
+    const rows = new Set();
     for (const time of document.querySelectorAll('time')) {
       if (!tracked.has(time)) {
         tracked.set(time, {});
@@ -134,10 +145,14 @@ export function watchFeed({ read, render, status }) {
       }
       const entry = tracked.get(time);
       if (!entry.visible) continue;
-      const name = authorOf(time);
+      const { name, row } = authorRow(time) ?? {};
+      if (!name || (accounts && !accounts.has(name)) || rows.has(row)) {
+        if (entry.name) remove(entry);
+        continue;
+      }
+      rows.add(row);
       if (name === entry.name && (!entry.badge || entry.badge.host.previousSibling === anchor(time))) continue;
       remove(entry);
-      if (!name) continue;
       entry.name = name;
       pending.push({ time, name, entry });
     }
@@ -149,7 +164,10 @@ export function watchFeed({ read, render, status }) {
     if (!disposed && !frame) frame = requestAnimationFrame(scan);
   }
   const observer = new MutationObserver(schedule);
-  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
+  observer.observe(document.body, {
+    childList: true, subtree: true, attributes: true, characterData: true,
+    attributeFilter: ['href', 'role', 'hidden', 'aria-hidden', 'data-pressable-container'],
+  });
   document.addEventListener('visibilitychange', refresh);
   scan();
   return () => {

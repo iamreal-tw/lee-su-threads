@@ -9,6 +9,9 @@ for (const name of ['chrome', 'firefox']) {
   const manifest = async dir => JSON.parse(await readFile(dir + 'manifest.json', 'utf8'));
   const base = await manifest(regular);
   const variant = await manifest(sync);
+  assert.equal(variant.content_scripts[0].js.pop(), 'display.js');
+  assert.match(await readFile(sync + 'display.js', 'utf8'), /IAMREAL_READ/);
+  assert.match(await readFile(sync + 'background.js', 'utf8'), /IAMREAL_READ/);
   assert.deepEqual(variant.host_permissions, [...base.host_permissions, 'https://test.iamreal.tw/*']);
   for (const key of ['permissions', 'content_scripts', 'web_accessible_resources']) {
     assert.deepEqual(variant[key], base[key]);
@@ -17,8 +20,8 @@ for (const name of ['chrome', 'firefox']) {
     assert.deepEqual(await readFile(sync + file), await readFile(regular + file));
   }
   for (const file of ['popup.js', 'background.js']) {
-    assert.doesNotMatch(await readFile(regular + file, 'utf8'), /IAMREAL_SET|test-data\.iamreal\.tw/);
-    assert.doesNotMatch(await readFile(sync + file, 'utf8'), /iamrealDemo|IAMREAL_READ/);
+    assert.doesNotMatch(await readFile(regular + file, 'utf8'), /IAMREAL_READ|IAMREAL_SET|test-data\.iamreal\.tw/);
+    assert.doesNotMatch(await readFile(sync + file, 'utf8'), /iamrealDemo|weekend\.walks/);
   }
 }
 console.log('PASS Chrome and Firefox build isolation and permissions');
@@ -132,6 +135,7 @@ try {
   assert.deepEqual(await a.evaluate('all("faces")'), []);
   await refresh(JSON.stringify({ ...face, credit: '@alice' }) + '\n');
   assert.equal(await a.evaluate('(async () => (await all("faces"))[0].credit)()'), '@alice');
+  assert.equal(browser.requests.filter(request => request.url.includes('/face-img/')).length, 2);
   console.log('PASS listing withdrawal, replacement credit and unchanged proof');
 
   async function disable() {
@@ -151,7 +155,7 @@ try {
   await a.evaluate('iamrealToggle.click()');
   await both('state("error")');
   await disable();
-  assert.equal(browser.requests.length, 0);
+  assert.ok(browser.requests.every(request => fixtures.has(request.url)));
   console.log('PASS purge after success and during sync, late response ignored, failure status, no external requests');
 } finally {
   await browser.close();

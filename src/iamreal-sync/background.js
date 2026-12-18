@@ -1,4 +1,5 @@
 import '../background.js';
+import { listenForReads } from './reads.js';
 import { openDatabase, readCurrentMeta, replace } from '../lib/iamreal/database.js';
 import { downloadArtwork } from '../lib/iamreal/artwork.js';
 import { downloadIndex } from '../lib/iamreal/download.js';
@@ -45,6 +46,8 @@ runtime.onMessage.addListener((message, sender, respond) => {
   result.then(respond, () => respond(null));
   return true;
 });
+
+listenForReads(runtime, sync, new Set(__IAMREAL_TEST_ACCOUNTS__));
 
 // Finish a purge interrupted by worker shutdown, even with no popup open.
 // A failed storage read is retried on the next status request.

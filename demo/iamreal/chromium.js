@@ -39,12 +39,18 @@ export async function launch(executable, directory = 'dist/iamreal-demo/chrome',
     for (const message of messages) {
       const { id, result, error, method, params } = JSON.parse(message);
       if (method === 'Fetch.requestPaused') {
-        const fixture = fixtures.get(params.request.url);
-        if (fixture) {
-          send('Fetch.fulfillRequest', { requestId: params.requestId, responseCode: 200, ...fixture });
+        requests.push(params.request);
+        const { requestId, request, resourceType } = params;
+        const fixture = fixtures.get(request.url);
+        if (resourceType === 'Document' && typeof fixture === 'string') {
+          send('Fetch.fulfillRequest', {
+            requestId, responseCode: 200, body: Buffer.from(fixture).toString('base64'),
+            responseHeaders: [{ name: 'Content-Type', value: 'text/html; charset=utf-8' }],
+          });
+        } else if (fixture?.body !== undefined) {
+          send('Fetch.fulfillRequest', { requestId, responseCode: 200, ...fixture });
         } else {
-          requests.push(params.request);
-          send('Fetch.failRequest', { requestId: params.requestId, errorReason: 'BlockedByClient' });
+          send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' });
         }
       }
       if (!pending.has(id)) continue;

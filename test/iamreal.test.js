@@ -95,6 +95,10 @@ describe('author identification', () => {
     }
   }
   const row = '<a href="/@Alice">Alice</a><span><time>1h</time></span>';
+  it.each(['/activity/mentions', '/@alice/followers', '/@alice/following', '/@alice/post/abc/likes'])(
+    'skips post-like rows on list pages at %s', path => {
+      expect(find('<article><div>' + row + '</div></article>', path)).toBeNull();
+    });
   it('selects the nearer original author on reposts and nested replies', () => {
     expect(find('<article><a href="/@other"></a><div>' + row + '</div></article>')).toBe('alice');
     expect(find('<article><a href="/@other"></a><article><div>' + row + '</div></article></article>')).toBe('alice');
