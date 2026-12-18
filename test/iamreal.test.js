@@ -35,10 +35,15 @@ describe('local proof index', () => {
     expect(buildIndex(data).authors.get(user).map(c => c.id)).toEqual([b.scoped_id]);
   });
 
-  it.each(['inactive', 'none'])('never falls back to another card when %s', scenario => {
+  it.each(['inactive', 'none', 'reassigned'])('never falls back to another card when %s', scenario => {
     const { authors } = buildIndex(fixture(scenario));
     expect(authors.has(user)).toBe(false);
-    expect(JSON.stringify([...authors])).not.toContain(user);
+    if (scenario === 'reassigned') {
+      expect(authors.get('new_trip')[0].history.map(span => span.name)).toEqual(['new_trip', user, 'coast_demo']);
+      expect(authors.get('alice')[0].history[1].name).toBeNull();
+    } else {
+      expect(JSON.stringify([...authors])).not.toContain(user);
+    }
   });
 
   it('applies a restriction to historical aliases, without changing the switch count', () => {
@@ -94,6 +99,12 @@ describe('author identification', () => {
     expect(find('<article><a href="/@other"></a><div>' + row + '</div></article>')).toBe('alice');
     expect(find('<article><a href="/@other"></a><article><div>' + row + '</div></article></article>')).toBe('alice');
   });
+  it('does not use a mention or repost label above an authorless row', () => {
+    expect(find('<article><div><p><a href="/@alice">@alice</a> 轉貼</p>' +
+      '<div><span><time>1h</time></span></div></div></article>')).toBeNull();
+    expect(find('<article><div><a href="/@alice">@alice</a><time>1h</time></div></article>')).toBeNull();
+    expect(find('<article><div>@<a href="/@alice">alice</a><span><time>2天</time></span></div></article>')).toBeNull();
+  });
   it('skips ambiguous, inconsistent, notification and dialog rows', () => {
     expect(find('<article><div><time></time></div><p><a href="/@mention"></a></p></article>')).toBeNull();
     expect(find('<article><div><time></time><a href="/@mention"></a></div></article>')).toBeNull();
@@ -105,6 +116,9 @@ describe('author identification', () => {
 });
 
 it('includes all card and popup messages in each supported locale', () => {
+  expect(messages.zh_TW.disclaimer).toBe(
+    '有人用一張自然人憑證，表示這個 Threads 帳號是台灣人。這不代表帳號屬於持卡人。'
+  );
   expect(Object.keys(messages).sort()).toEqual(['en', 'ja', 'ko', 'zh_CN', 'zh_TW']);
   for (const strings of Object.values(messages)) {
     expect(Object.keys(strings).sort()).toEqual(Object.keys(messages.zh_TW).sort());
@@ -112,4 +126,17 @@ it('includes all card and popup messages in each supported locale', () => {
       expect(value.includes('$1')).toBe(messages.zh_TW[key].includes('$1'));
     }
   }
+});
+
+it('offers a tied pair of distinct proofs and a 91-day proof with no reported count', () => {
+  const data = fixture('collision');
+  const { authors } = buildIndex(data);
+  const [a, b] = authors.get(user);
+  expect(a.id).not.toBe(b.id);
+  expect(a.id.slice(0, 10)).toBe(b.id.slice(0, 10));
+  expect(a.last).toBe(b.last);
+  const [card] = authors.get('island_window');
+  expect(daysSince(card.last, now)).toBe(91);
+  expect(card.switches).toBeUndefined();
+  expect(card.history.map(span => span.name)).toEqual(['island_window', null, null]);
 });

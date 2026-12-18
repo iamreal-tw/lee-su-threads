@@ -1,5 +1,6 @@
 import '../../src/background.js';
 import { createProofStore } from '../../src/lib/iamreal/store.js';
+import { MAX_AUTHORS_PER_READ } from '../../src/lib/iamreal/feed.js';
 import { username } from '../../src/lib/iamreal/index.js';
 import { sample } from './data.js';
 import bear from './faces/p-bear-face.png';
@@ -23,7 +24,7 @@ browserAPI.runtime.onMessage.addListener((message, sender, respond) => {
   const { names, details, version } = message;
   // No access from actual Threads tabs, even when the demo setting is on.
   if (sender.url !== browserAPI.runtime.getURL('demo.html') ||
-      !Array.isArray(names) || names.length > (details ? 1 : 50) ||
+      !Array.isArray(names) || names.length > (details ? 1 : MAX_AUTHORS_PER_READ) ||
       names.some(name => !name || username(name) !== name)) return false;
   store.read(names, details, version).then(respond, () => respond(null));
   return true;

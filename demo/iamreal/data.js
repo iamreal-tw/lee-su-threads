@@ -22,7 +22,8 @@ export function sample(scenario, images, now = Date.now()) {
     }));
     summary.push({
       scoped_id: id, last_card_proof: day(age), first: spans[0].from,
-      accounts: { threads: spans }, switch_count: { threads: switches },
+      accounts: { threads: spans },
+      ...(switches === undefined ? {} : { switch_count: { threads: switches } }),
     });
     artwork.set(id, {
       key, title, credit: '島民證明', src: images[key],
@@ -33,15 +34,25 @@ export function sample(scenario, images, now = Date.now()) {
   add('7K2Q9FM4XD', 'alice', 12, 2, 0, ['island_notes', 'weekend.walks']);
   add('3ND5X3Q4RK', 'island_notes', 104, 0, 1);
   add('86MQ1K5WXJ', 'weekend.walks', 104, 2, 2, ['weekend.walks', null]);
-  const older = add('2AM3V78REG', 'weekend.walks', 187, 1, 3, ['coast_demo']);
+  const older = scenario === 'collision'
+    ? add('86MQ1K5WXJ1', 'weekend.walks', 104, 1, 3, ['coast_demo'])
+    : add('2AM3V78REG', 'weekend.walks', 187, 1, 3, ['coast_demo']);
   if (scenario === 'inactive') summary.at(-1).accounts.threads.at(-1).to = day(1);
+  if (scenario === 'reassigned') {
+    const card = summary.at(-1);
+    card.accounts.threads.at(-1).to = day(1);
+    card.accounts.threads.push({ username: 'new_trip', from: day(1), to: null });
+    card.switch_count.threads = 2;
+    card.last_card_proof = day(1);
+  }
   add('79CB2PYNKX', 'slow.train.photography', 1, 0, 4);
   add('41JETQVRBX', 'slow.train.photography', 18, 2, 0, ['slow.train.photography', null]);
   add('02EKRM98YW', 'slow.train.photography', 33, 0, 1);
   add('64FE9W5VTB', 'slow.train.photography', 67, 1, 3, ['coast_demo']);
   add('7ARP2QDTH4', 'slow.train.photography', 90, 0, 2);
   add('27YWE4PGF8', 'yama_diary', 90, 0, 3);
-  const settings = ['only', 'none', 'inactive'].includes(scenario)
+  add('8AS7NV9M6Y', 'island_window', 91, undefined, 1, [null, null]);
+  const settings = ['only', 'none', 'inactive', 'reassigned'].includes(scenario)
     ? [{ platform: 'threads', username: 'weekend.walks', only: scenario === 'none' ? null : older }]
     : [];
   return { asOf: day(0), summary, settings, artwork };

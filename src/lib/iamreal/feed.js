@@ -1,6 +1,8 @@
 import { findPostContainer, isUserListContext } from '../domHelpers.js';
 import { username, taiwanDate, DAY } from './index.js';
 
+export const MAX_AUTHORS_PER_READ = 50;
+
 export function authorOf(time) {
   if (/^\/activity(?:\/|$)/.test(time.ownerDocument.location.pathname) || time.closest('[role="dialog"]')) return null;
   const post = findPostContainer(time);
@@ -9,20 +11,24 @@ export function authorOf(time) {
   const permalink = path.match(/^\/@([\w.]+)\/post\//)?.[1]?.toLowerCase();
   // Only trust a unique profile in the nearest author row. Do not borrow a
   // reposter, a quoted author or a mention from elsewhere in the thread.
-  for (let row = time.parentElement; row && post.contains(row); row = row.parentElement) {
+  const start = permalink ? time.parentElement : anchor(time).parentElement;
+  for (let row = start; row && post.contains(row); row = row.parentElement) {
     if (row === post && !permalink) break;
     const names = new Set();
     for (const a of row.querySelectorAll('a[href^="/@"]')) {
       const name = username(a.getAttribute('href').match(/^\/@([\w.]+)(?:[?#]|$)/)?.[1]);
       if (!name || findPostContainer(a) !== post) continue;
-      if (!permalink && !(a.compareDocumentPosition(time) & 4)) continue; // Must precede the time.
+      // A mention can have its @ inside the link or immediately before it.
+      if (a.textContent.trim().startsWith('@') || a.previousSibling?.textContent?.trimEnd().endsWith('@')) continue;
+      if (!permalink && (a.parentElement !== row ||
+          !(a.compareDocumentPosition(time) & a.DOCUMENT_POSITION_FOLLOWING))) continue;
       names.add(name);
     }
     if (names.size) {
       const [name] = names;
       return names.size === 1 && (!permalink || permalink === name) ? name : null;
     }
-    if (row === post) break;
+    if (!permalink || row === post) break;
   }
   return null;
 }
@@ -110,7 +116,9 @@ export function watchFeed({ read, render, status }) {
       entry.name = name;
       pending.push({ time, name, entry });
     }
-    for (let i = 0; i < pending.length; i += 50) batch(pending.slice(i, i + 50));
+    for (let i = 0; i < pending.length; i += MAX_AUTHORS_PER_READ) {
+      batch(pending.slice(i, i + MAX_AUTHORS_PER_READ));
+    }
   }
   function schedule() {
     if (!disposed && !frame) frame = requestAnimationFrame(scan);
