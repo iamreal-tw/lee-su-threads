@@ -2,7 +2,7 @@ import { findPostContainer, isUserListContext } from '../domHelpers.js';
 import { username, taiwanDate, DAY } from './index.js';
 
 export function authorOf(time) {
-  if (/^\/activity(?:\/|$)/.test(location.pathname) || time.closest('[role="dialog"]')) return null;
+  if (/^\/activity(?:\/|$)/.test(time.ownerDocument.location.pathname) || time.closest('[role="dialog"]')) return null;
   const post = findPostContainer(time);
   if (!post || isUserListContext(post)) return null;
   const path = time.closest('a')?.getAttribute('href') || '';
@@ -10,10 +10,13 @@ export function authorOf(time) {
   // Only trust a unique profile in the nearest author row. Do not borrow a
   // reposter, a quoted author or a mention from elsewhere in the thread.
   for (let row = time.parentElement; row && post.contains(row); row = row.parentElement) {
+    if (row === post && !permalink) break;
     const names = new Set();
     for (const a of row.querySelectorAll('a[href^="/@"]')) {
       const name = username(a.getAttribute('href').match(/^\/@([\w.]+)(?:[?#]|$)/)?.[1]);
-      if (name && findPostContainer(a) === post) names.add(name);
+      if (!name || findPostContainer(a) !== post) continue;
+      if (!permalink && !(a.compareDocumentPosition(time) & 4)) continue; // Must precede the time.
+      names.add(name);
     }
     if (names.size) {
       const [name] = names;
@@ -33,7 +36,7 @@ function anchor(time) {
 export function watchFeed({ read, render, status }) {
   const tracked = new Map();
   let disposed = false;
-  let frame, timer, synced, today;
+  let frame, timer, retry, synced, today;
 
   function remove(entry) {
     entry.badge?.dismiss();
@@ -51,11 +54,11 @@ export function watchFeed({ read, render, status }) {
   }
   function plan(result) {
     status(result);
-    clearTimeout(timer);
     if (!result) {
-      timer = setTimeout(invalidate, 60000);
+      retry ??= setTimeout(() => { retry = undefined; invalidate(); }, 60000);
       return;
     }
+    clearTimeout(timer);
     today = taiwanDate();
     synced = result.synced;
     const midnight = Date.parse(today) + DAY - 8 * 3600000;
@@ -122,6 +125,7 @@ export function watchFeed({ read, render, status }) {
     visibility.disconnect();
     document.removeEventListener('visibilitychange', refresh);
     clearTimeout(timer);
+    clearTimeout(retry);
     cancelAnimationFrame(frame);
     for (const entry of tracked.values()) remove(entry);
     tracked.clear();

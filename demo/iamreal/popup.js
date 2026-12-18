@@ -1,7 +1,7 @@
 import '../../src/popup.js';
 
 const browserAPI = typeof browser !== 'undefined' ? browser : chrome;
-const t = key => browserAPI.i18n.getMessage('proof_' + key);
+import { save, statusText, t } from './settings.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
   const panel = document.createElement('div');
@@ -21,11 +21,21 @@ document.addEventListener('DOMContentLoaded', async () => {
   link.rel = 'noopener noreferrer';
   link.style.cssText = 'color:inherit;text-decoration:underline';
   link.textContent = t('open');
-  panel.append(label, note, link);
-  const { iamrealDemo } = await browserAPI.storage.local.get('iamrealDemo');
-  toggle.checked = !!iamrealDemo?.enabled;
-  toggle.addEventListener('change', () => browserAPI.storage.local.set({
-    iamrealDemo: { enabled: toggle.checked, scenario: 'all', version: crypto.randomUUID() },
-  }));
+  const status = document.createElement('p');
+  status.style.fontSize = '12px';
+  panel.append(label, note, link, status);
+  let scenario;
+  async function refresh() {
+    const { iamrealDemo, iamrealDemoStatus } =
+      await browserAPI.storage.local.get(['iamrealDemo', 'iamrealDemoStatus']);
+    toggle.checked = !!iamrealDemo?.enabled;
+    scenario = iamrealDemo?.scenario || 'all';
+    status.textContent = statusText(iamrealDemo, iamrealDemoStatus);
+  }
+  browserAPI.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && (changes.iamrealDemo || changes.iamrealDemoStatus)) refresh();
+  });
+  await refresh();
+  toggle.addEventListener('change', () => save(toggle.checked, scenario));
   document.querySelector('.stats').before(panel);
 });

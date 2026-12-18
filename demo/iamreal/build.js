@@ -16,7 +16,8 @@ for (const browser of ['chrome', 'firefox']) {
   }
   const manifestPath = outdir + '/manifest.json';
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-  manifest.name = 'Lee-Su-Threads · 島民證明 Demo';
+  manifest.name = '__MSG_proof_demoName__';
+  if (browser === 'firefox') manifest.browser_specific_settings.gecko.id = 'lee-su-threads-demo@iamreal.tw';
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2));
   for (const [locale, strings] of Object.entries(messages)) {
     const path = outdir + '/_locales/' + locale + '/messages.json';

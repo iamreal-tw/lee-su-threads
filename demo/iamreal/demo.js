@@ -2,7 +2,7 @@ import { createBadge } from '../../src/lib/iamreal/card.js';
 import { watchFeed } from '../../src/lib/iamreal/feed.js';
 
 const browserAPI = typeof browser !== 'undefined' ? browser : chrome;
-const t = (key, value) => browserAPI.i18n.getMessage('proof_' + key, String(value ?? ''));
+import { save, statusText, t } from './settings.js';
 
 const posts = [
   ['alice', '🇹🇼 台灣', '這張拍得好好看，從車窗看出去就是海耶。', '#496864'],
@@ -46,7 +46,7 @@ function apply(config) {
   enabled.checked = !!config?.enabled;
   scenario.value = config?.scenario || 'all';
   scenario.disabled = !enabled.checked;
-  output.textContent = enabled.checked ? '正在建立本機索引…' : '已關閉。請勾選「顯示島民證明」試用。';
+  output.textContent = statusText(config);
   if (!enabled.checked) return;
   stop = watchFeed({
     read: (names, details) => browserAPI.runtime.sendMessage({
@@ -54,17 +54,13 @@ function apply(config) {
     }),
     render: (row, load) => createBadge(row, load, t),
     status: result => {
-      output.textContent = result ? '模擬資料截至 ' + result.asOf + ' · 本機同步於 ' +
-        new Date(result.synced).toLocaleTimeString() : '無法讀取本機資料，稍後重試。';
+      const status = { version: config.version, synced: result?.synced, asOf: result?.asOf };
+      output.textContent = statusText(config, status);
+      browserAPI.storage.local.set({ iamrealDemoStatus: status });
     },
   });
 }
-function save() {
-  browserAPI.storage.local.set({ iamrealDemo: {
-    enabled: enabled.checked, scenario: scenario.value, version: crypto.randomUUID(),
-  } });
-}
-enabled.onchange = scenario.onchange = save;
+enabled.onchange = scenario.onchange = () => save(enabled.checked, scenario.value);
 browserAPI.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes.iamrealDemo) apply(changes.iamrealDemo.newValue);
 });
