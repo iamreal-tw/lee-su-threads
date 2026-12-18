@@ -9,6 +9,9 @@ for (const name of ['chrome', 'firefox']) {
   const manifest = async dir => JSON.parse(await readFile(dir + 'manifest.json', 'utf8'));
   const base = await manifest(regular);
   const variant = await manifest(sync);
+  assert.equal(variant.content_scripts[0].js.pop(), 'display.js');
+  assert.match(await readFile(sync + 'display.js', 'utf8'), /IAMREAL_READ/);
+  assert.match(await readFile(sync + 'background.js', 'utf8'), /IAMREAL_READ/);
   for (const key of ['permissions', 'host_permissions', 'content_scripts', 'web_accessible_resources']) {
     assert.deepEqual(variant[key], base[key]);
   }
@@ -16,8 +19,8 @@ for (const name of ['chrome', 'firefox']) {
     assert.deepEqual(await readFile(sync + file), await readFile(regular + file));
   }
   for (const file of ['popup.js', 'background.js']) {
-    assert.doesNotMatch(await readFile(regular + file, 'utf8'), /IAMREAL_SET|test-data\.iamreal\.tw/);
-    assert.doesNotMatch(await readFile(sync + file, 'utf8'), /iamrealDemo|IAMREAL_READ/);
+    assert.doesNotMatch(await readFile(regular + file, 'utf8'), /IAMREAL_READ|IAMREAL_SET|test-data\.iamreal\.tw/);
+    assert.doesNotMatch(await readFile(sync + file, 'utf8'), /iamrealDemo|weekend\.walks/);
   }
 }
 console.log('PASS Chrome and Firefox build isolation and permissions');
