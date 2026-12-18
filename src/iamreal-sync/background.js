@@ -1,6 +1,7 @@
 import '../background.js';
 import { listenForReads } from './reads.js';
 import { openDatabase, readCurrentMeta, replace } from '../lib/iamreal/database.js';
+import { downloadArtwork } from '../lib/iamreal/artwork.js';
 import { downloadIndex } from '../lib/iamreal/download.js';
 import { lookup } from '../lib/iamreal/store.js';
 import { createSync } from '../lib/iamreal/sync.js';
@@ -24,7 +25,7 @@ const sync = createSync({
     read: (names, details) => withDatabase(db => lookup(db, names, details)),
     replace: (index, meta) => withDatabase(db => replace(db, index, meta)),
   },
-  download: signal => downloadIndex(fetch, signal),
+  download: signal => downloadIndex(fetch, signal, Date.now(), downloadArtwork),
   notify() {
     const message = { type: 'IAMREAL_CHANGED' };
     // A popup or tab may close between enumeration and delivery.

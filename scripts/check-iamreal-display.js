@@ -1,6 +1,7 @@
 // IAMREAL_TEST_ACCOUNTS=alice,bob npm run build:iamreal-sync
 // CHROMIUM=/path/to/chromium node scripts/check-iamreal-display.js
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { launch, until } from '../demo/iamreal/chromium.js';
 
 const url = 'https://www.threads.com/';
@@ -10,7 +11,13 @@ const html = `<!doctype html><link rel="icon" href="data:,">
   <article><a href="/@bob">Repost</a>${post('alice')}<article>${post('bob')}</article></article>
   <article>${post('outside')}</article><div role="dialog"><article>${post('alice')}</article></div>
   <article style="margin-top:200vh">${post('alice')}</article>`;
-const browser = await launch(process.env.CHROMIUM || 'chromium', 'dist/iamreal-sync/chrome', new Map([[url, html]]));
+const sha256 = 'a'.repeat(64);
+const thumbnail = 'https://test.iamreal.tw/face-img/' + sha256 + '.small.365-126-100.png';
+const fixtures = new Map([[url, html], [thumbnail, {
+  body: await readFile('demo/iamreal/faces/p-bear-face.png', 'base64'),
+  responseHeaders: [{ name: 'Content-Type', value: 'image/png' }],
+}]]);
+const browser = await launch(process.env.CHROMIUM || 'chromium', 'dist/iamreal-sync/chrome', fixtures);
 try {
   await browser.send('Fetch.enable', { patterns: [{ urlPattern: 'https://*' }, { urlPattern: 'http://*' }] });
   const target = await browser.target('/background.js');
@@ -33,8 +40,19 @@ try {
     }));
     cards[0].switch_count = { threads: 2 };
     let finish;
-    self.fetch = async url => {
+    const originalFetch = self.fetch;
+    const face = { name: 'Bear', code: 'bear', credit: 'Artist A', sha256: '${sha256}', crop: '365-126-100', licence: 'face-terms' };
+    let listed = true;
+    self.fetch = async (url, options) => {
       calls.push(url);
+      if (url.includes('/face-img/')) return originalFetch(url, options);
+      if (url.endsWith('/face-map.jsonl')) return lines([
+        { as_of: '2026-11-20T16:00:05.000Z' },
+        { scoped_id: cards[0].scoped_id, face: 'bear' },
+        { scoped_id: cards[3].scoped_id, face: 'shared' },
+      ]);
+      if (url.endsWith('/faces/index.jsonl')) return lines(listed
+        ? [face, { ...face, code: 'shared', credit: 'Artist B' }] : []);
       if (url.endsWith('/account-owner-settings.jsonl')) {
         return lines([{ platform: 'threads', username: 'hidden_old', only: null, date: '2026-01-01' }]);
       }
@@ -71,8 +89,30 @@ try {
   await until(async () => (await dom()).includes('https://test.iamreal.tw/p/7K2Q9FM4X3'), 'second proof');
   assert.deepEqual(await worker.evaluate('reads.filter(([, detail]) => detail)'), [[['alice'], true]]);
   const details = await dom();
+  assert.ok(details.includes('Artist A') && details.includes('Artist B'));
+  assert.equal(details.match(/data:image\/png;base64,/g)?.length, 3); // Badge and both proofs.
+  assert.ok(details.includes('https://test.iamreal.tw/p/7K2Q9FM4X0'));
   assert.match(details, /https:\/\/www\.threads\.com\/@alice/);
   assert.doesNotMatch(details, /hidden_old/);
+  assert.equal(await worker.evaluate('calls.length'), 5);
+  // Expire the snapshot with a detail open. A withdrawn listing removes all
+  // copies of the image, while the same summary still permits both proofs.
+  await worker.evaluate('listed = false; finish = null; const now = Date.now; Date.now = () => now() + 86401000; void 0');
+  await popup.evaluate(`
+    const browserAPI = typeof browser !== 'undefined' ? browser : chrome;
+    browserAPI.runtime.sendMessage({ type: 'IAMREAL_STATUS' });
+  `);
+  await worker.wait('!!finish');
+  await page.wait(count + ' === 0');
+  assert.ok(!(await dom()).includes('Artist A'));
+  await worker.evaluate('Date.now = now; finish()');
+  await page.wait(count + ' === 2');
+  await page.command('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
+  await page.command('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
+  await until(async () => (await dom()).includes('https://test.iamreal.tw/p/7K2Q9FM4X3'), 'text-only details');
+  const withdrawn = await dom();
+  assert.ok(!/Artist [AB]|data:image\/png;base64,/.test(withdrawn));
+  console.log('PASS one shared crop, both credits and proof links, withdrawal with an open detail');
   await page.evaluate('scrollTo(0, document.body.scrollHeight)');
   await page.wait(count + ' === 1 && !!document.querySelector("body > article:last-of-type .iamreal-badge")');
   assert.doesNotMatch(await dom(), /test\.iamreal\.tw\/p\//);
@@ -82,12 +122,12 @@ try {
   await page.wait(count + ' === 2');
   await popup.evaluate('iamrealToggle.click()');
   await page.wait(count + ' === 0');
-  assert.equal(await worker.evaluate('calls.length'), 2);
+  assert.equal(await worker.evaluate('calls.length'), 9);
   assert.equal(await worker.evaluate(`(async () => {
     const { profileCache = {} } = await browserAPI.storage.local.get('profileCache');
     return Object.keys(profileCache).length;
   })()`), 0);
-  assert.deepEqual(browser.requests.map(request => request.url), [url]);
+  assert.deepEqual(browser.requests.map(request => request.url).sort(), [url, thumbnail].sort());
   console.log('PASS fixed feed, first sync, redraw, lazy details, scrolling, reuse, disable, no per-author network');
 } finally {
   await browser.close();

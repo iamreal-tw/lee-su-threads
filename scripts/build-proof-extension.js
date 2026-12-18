@@ -3,7 +3,9 @@
 import { build } from 'esbuild';
 import { cp, readFile, writeFile } from 'node:fs/promises';
 
-export async function buildProofExtension({ variant, entryPoints, messages, prefix, nameKey, firefoxId, define, contentScript }) {
+export async function buildProofExtension({
+  variant, entryPoints, messages, prefix, nameKey, firefoxId, define, contentScript, hostPermissions = [],
+}) {
   for (const browser of ['chrome', 'firefox']) {
     const outdir = 'dist/' + variant + '/' + browser;
     await cp('dist/' + browser, outdir, { recursive: true });
@@ -13,6 +15,7 @@ export async function buildProofExtension({ variant, entryPoints, messages, pref
     });
     const manifestPath = outdir + '/manifest.json';
     const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+    manifest.host_permissions.push(...hostPermissions);
     if (contentScript) manifest.content_scripts[0].js.push(contentScript);
     manifest.name = '__MSG_' + prefix + nameKey + '__';
     if (browser === 'firefox') manifest.browser_specific_settings.gecko.id = firefoxId;

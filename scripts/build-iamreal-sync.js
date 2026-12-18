@@ -8,6 +8,8 @@ if (accounts.includes(null)) throw new Error('Invalid IAMREAL_TEST_ACCOUNTS');
 
 await buildProofExtension({
   variant: 'iamreal-sync',
+  // The public data files allow CORS. Only the thumbnail site needs host access.
+  hostPermissions: ['https://test.iamreal.tw/*'],
   entryPoints: ['src/iamreal-sync/background.js', 'src/iamreal-sync/popup.js', 'src/iamreal-sync/display.js'],
   define: { __IAMREAL_TEST_ACCOUNTS__: JSON.stringify(accounts) },
   contentScript: 'display.js',

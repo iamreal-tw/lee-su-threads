@@ -179,3 +179,36 @@ it('removes the previous snapshot when a new batch beats the suspended expiry ti
   expect(old.querySelector('aside')).toBeNull();
   expect(roots()).toHaveLength(2);
 });
+
+it('withdraws the badge image and open credits in both tabs without hiding the proof', async ({ onTestFinished }) => {
+  const { open, roots } = setup(onTestFinished);
+  const image = { src: 'data:image/png;base64,AA==', title: '台灣黑熊', credit: '島民證明' };
+  const card = { number: '7K2Q9FM4XD', last: '2026-12-17', history: [], image };
+  const row = { name: 'alice', count: 1, items: [card] };
+  const synced = Date.now() - DAY + 1000;
+  let current = { asOf: '2026-12-18', synced, rows: [row] };
+  for (let i = 0; i < 2; i++) open(async () => current);
+  await vi.advanceTimersByTimeAsync(50);
+  const old = roots();
+  expect(old).toHaveLength(2);
+  for (const root of old) root.querySelector('button').click();
+  await vi.advanceTimersByTimeAsync(0);
+  for (const root of old) {
+    expect(root.querySelector('button img').src).toBe(image.src);
+    expect(root.querySelector('aside figcaption').textContent).toBe(image.credit);
+  }
+
+  current = { ...current, synced: synced + DAY, rows: [{ ...row, items: [{ ...card, image: undefined }] }] };
+  await vi.advanceTimersByTimeAsync(1050);
+  for (const root of old) {
+    expect(root.host.isConnected).toBe(false);
+    expect(root.querySelector('aside')).toBeNull();
+  }
+  expect(roots()).toHaveLength(2);
+  for (const root of roots()) root.querySelector('button').click();
+  await vi.advanceTimersByTimeAsync(0);
+  for (const root of roots()) {
+    expect(root.querySelector('img, figcaption')).toBeNull();
+    expect(root.querySelector('aside a').textContent).toBe(card.number);
+  }
+});

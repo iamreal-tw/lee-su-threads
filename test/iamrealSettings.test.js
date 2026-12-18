@@ -26,11 +26,12 @@ it('disposes both tab views and ignores a late initial read', async () => {
   expect(dismiss).toHaveBeenCalledTimes(2);
 });
 
-it('discloses the only file domain and separates both dates in all five languages', () => {
+it('discloses both file domains and separates both dates in all five languages', () => {
   expect(Object.keys(messages).sort()).toEqual(['en', 'ja', 'ko', 'zh_CN', 'zh_TW']);
   for (const strings of Object.values(messages)) {
     expect(Object.keys(strings).sort()).toEqual(Object.keys(messages.zh_TW).sort());
     expect(strings.notice).toContain('test-data.iamreal.tw');
+    expect(strings.notice).toContain('test.iamreal.tw');
     expect(strings.notice).toContain('IP');
     expect(strings.date).toContain('$1');
     expect(strings.synced).toContain('$1');

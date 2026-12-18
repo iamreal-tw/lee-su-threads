@@ -18,7 +18,7 @@ export async function until(check, description) {
   throw new Error('Timed out waiting for ' + description);
 }
 
-export async function launch(executable, directory = 'dist/iamreal-demo/chrome', pages = new Map()) {
+export async function launch(executable, directory = 'dist/iamreal-demo/chrome', fixtures = new Map()) {
   const profile = await mkdtemp(join(tmpdir(), 'iamreal-demo-'));
   const extension = resolve(directory);
   const child = spawn(executable, [
@@ -41,11 +41,14 @@ export async function launch(executable, directory = 'dist/iamreal-demo/chrome',
       if (method === 'Fetch.requestPaused') {
         requests.push(params.request);
         const { requestId, request, resourceType } = params;
-        if (resourceType === 'Document' && pages.has(request.url)) {
+        const fixture = fixtures.get(request.url);
+        if (resourceType === 'Document' && typeof fixture === 'string') {
           send('Fetch.fulfillRequest', {
-            requestId, responseCode: 200, body: Buffer.from(pages.get(request.url)).toString('base64'),
+            requestId, responseCode: 200, body: Buffer.from(fixture).toString('base64'),
             responseHeaders: [{ name: 'Content-Type', value: 'text/html; charset=utf-8' }],
           });
+        } else if (fixture?.body !== undefined) {
+          send('Fetch.fulfillRequest', { requestId, responseCode: 200, ...fixture });
         } else {
           send('Fetch.failRequest', { requestId, errorReason: 'BlockedByClient' });
         }

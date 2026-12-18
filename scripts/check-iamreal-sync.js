@@ -12,7 +12,8 @@ for (const name of ['chrome', 'firefox']) {
   assert.equal(variant.content_scripts[0].js.pop(), 'display.js');
   assert.match(await readFile(sync + 'display.js', 'utf8'), /IAMREAL_READ/);
   assert.match(await readFile(sync + 'background.js', 'utf8'), /IAMREAL_READ/);
-  for (const key of ['permissions', 'host_permissions', 'content_scripts', 'web_accessible_resources']) {
+  assert.deepEqual(variant.host_permissions, [...base.host_permissions, 'https://test.iamreal.tw/*']);
+  for (const key of ['permissions', 'content_scripts', 'web_accessible_resources']) {
     assert.deepEqual(variant[key], base[key]);
   }
   for (const file of ['content.js', 'injected.js']) {
@@ -25,7 +26,22 @@ for (const name of ['chrome', 'firefox']) {
 }
 console.log('PASS Chrome and Firefox build isolation and permissions');
 
-const browser = await launch(process.env.CHROMIUM || 'chromium', 'dist/iamreal-sync/chrome');
+// Allow the browser to enforce CORS. Only the data origin grants anonymous reads.
+const vector = JSON.parse(await readFile('test/fixtures/face-map.json', 'utf8'));
+const sha256 = 'b'.repeat(64);
+const face = { code: 'black-bear', name: '台灣黑熊', credit: '島民證明', licence: 'iamreal-only', sha256 };
+const png = await readFile('demo/iamreal/faces/p-bear-face.png', 'base64');
+const jsonl = text => ({
+  responseHeaders: [{ name: 'Access-Control-Allow-Origin', value: '*' }],
+  body: Buffer.from(text).toString('base64'),
+});
+const fixtures = new Map([
+  ['https://test-data.iamreal.tw/face-map.jsonl', jsonl(vector.file)],
+  ['https://test-data.iamreal.tw/faces/index.jsonl', jsonl(JSON.stringify(face) + '\n')],
+  ['https://test.iamreal.tw/face-img/' + sha256 + '.small.png',
+    { responseHeaders: [{ name: 'Content-Type', value: 'image/png' }], body: png }],
+]);
+const browser = await launch(process.env.CHROMIUM || 'chromium', 'dist/iamreal-sync/chrome', fixtures);
 try {
   // Block HTTP(S) across the browser. Replace fetch only in the disposable worker.
   await browser.send('Fetch.enable', { patterns: [{ urlPattern: 'https://*' }, { urlPattern: 'http://*' }] });
@@ -42,7 +58,9 @@ try {
         { username: 'alice', from: '2026-11-28', to: null },
       ] },
     };
-    self.fetch = async url => {
+    const originalFetch = self.fetch;
+    self.fetch = async (url, options) => {
+      if (url.includes('/face')) return originalFetch(url, options);
       calls.push(url);
       if (url.endsWith('/account-owner-settings.jsonl')) {
         return new Response(JSON.stringify({ platform: 'threads', username: 'previous', only: null, date: '2026-12-06' }) + '\\n');
@@ -95,8 +113,30 @@ try {
   `);
   assert.equal(await a.evaluate('(async () => (await all("authors"))[0][0].history[1].name === null)()'), true);
   assert.equal(await a.evaluate('(async () => (await all("meta")).length)()'), 1);
-  await a.evaluate('database.then(db => { db.transaction("faces", "readwrite").objectStore("faces").put("sample", "face"); })');
+  assert.equal(await a.evaluate('(async () => (await all("authors"))[0][0].face)()'), face.code);
+  const [image] = await a.evaluate('all("faces")');
+  assert.equal(image.credit, face.credit);
+  assert.equal(image.title, face.name);
+  assert.ok(image.src === 'data:image/png;base64,' + png);
+  console.log('PASS cross-origin map, listing, PNG decoding and local credit');
   console.log('PASS two settings tabs, one download, filtered history and separate dates');
+
+  // Leave the same summary and account settings in place across daily refreshes.
+  async function refresh(list) {
+    fixtures.set('https://test-data.iamreal.tw/faces/index.jsonl', jsonl(list));
+    await worker.evaluate('Date.now = ((now) => () => now() + 86401000)(Date.now); void 0');
+    await a.evaluate('browserAPI.runtime.sendMessage({ type: "IAMREAL_STATUS" })');
+    await both('state("waiting")');
+    await worker.evaluate('pending.shift()()');
+    await both('state("ready")');
+  }
+  await refresh('');
+  assert.equal(await a.evaluate('(async () => (await all("authors"))[0][0].face)()'), null);
+  assert.deepEqual(await a.evaluate('all("faces")'), []);
+  await refresh(JSON.stringify({ ...face, credit: '@alice' }) + '\n');
+  assert.equal(await a.evaluate('(async () => (await all("faces"))[0].credit)()'), '@alice');
+  assert.equal(browser.requests.filter(request => request.url.includes('/face-img/')).length, 2);
+  console.log('PASS listing withdrawal, replacement credit and unchanged proof');
 
   async function disable() {
     await b.evaluate('iamrealToggle.click()');
@@ -110,12 +150,12 @@ try {
   await worker.evaluate('pending.shift()(); new Promise(resolve => setTimeout(resolve, 0))');
   assert.equal(await a.evaluate('empty()'), true);
   assert.equal(await a.evaluate('autoQueryToggle.checked'), false);
-  assert.equal(await worker.evaluate('calls.length'), 4);
+  assert.equal(await worker.evaluate('calls.length'), 8);
   await worker.evaluate('self.fetch = async () => new Response("", { status: 500 }); void 0');
   await a.evaluate('iamrealToggle.click()');
   await both('state("error")');
   await disable();
-  assert.equal(browser.requests.length, 0);
+  assert.ok(browser.requests.every(request => fixtures.has(request.url)));
   console.log('PASS purge after success and during sync, late response ignored, failure status, no external requests');
 } finally {
   await browser.close();
