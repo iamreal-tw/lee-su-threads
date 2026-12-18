@@ -1,0 +1,129 @@
+import { findPostContainer, isUserListContext } from '../domHelpers.js';
+import { username, taiwanDate, DAY } from './index.js';
+
+export function authorOf(time) {
+  if (/^\/activity(?:\/|$)/.test(location.pathname) || time.closest('[role="dialog"]')) return null;
+  const post = findPostContainer(time);
+  if (!post || isUserListContext(post)) return null;
+  const path = time.closest('a')?.getAttribute('href') || '';
+  const permalink = path.match(/^\/@([\w.]+)\/post\//)?.[1]?.toLowerCase();
+  // Only trust a unique profile in the nearest author row. Do not borrow a
+  // reposter, a quoted author or a mention from elsewhere in the thread.
+  for (let row = time.parentElement; row && post.contains(row); row = row.parentElement) {
+    const names = new Set();
+    for (const a of row.querySelectorAll('a[href^="/@"]')) {
+      const name = username(a.getAttribute('href').match(/^\/@([\w.]+)(?:[?#]|$)/)?.[1]);
+      if (name && findPostContainer(a) === post) names.add(name);
+    }
+    if (names.size) {
+      const [name] = names;
+      return names.size === 1 && (!permalink || permalink === name) ? name : null;
+    }
+    if (row === post) break;
+  }
+  return null;
+}
+
+function anchor(time) {
+  return time.closest('a') || time.closest('span') || time;
+}
+
+// The page never receives a list of proofs. Only visible time elements can
+// initiate a local lookup; history is requested separately on interaction.
+export function watchFeed({ read, render, status }) {
+  const tracked = new Map();
+  let disposed = false;
+  let frame, timer, synced, today;
+
+  function remove(entry) {
+    entry.badge?.dismiss();
+    entry.badge?.host.remove();
+    entry.badge = null;
+    entry.name = null;
+  }
+  function invalidate() {
+    for (const entry of tracked.values()) remove(entry);
+    schedule();
+  }
+  function refresh() {
+    if (disposed) return;
+    if (today !== taiwanDate() || Date.now() - synced >= DAY || Date.now() < synced) invalidate();
+  }
+  function plan(result) {
+    status(result);
+    clearTimeout(timer);
+    if (!result) {
+      timer = setTimeout(invalidate, 60000);
+      return;
+    }
+    today = taiwanDate();
+    synced = result.synced;
+    const midnight = Date.parse(today) + DAY - 8 * 3600000;
+    timer = setTimeout(invalidate, Math.max(10, Math.min(midnight, synced + DAY) - Date.now() + 1));
+  }
+  async function batch(entries) {
+    const names = [...new Set(entries.map(e => e.name))];
+    const result = await read(names, false).catch(() => null);
+    if (disposed) return;
+    plan(result);
+    const rows = new Map(result?.rows.map(row => [row.name, row]));
+    for (const { time, name, entry } of entries) {
+      const row = rows.get(name);
+      if (!row || tracked.get(time) !== entry || entry.name !== name ||
+          !time.isConnected || authorOf(time) !== name || entry.badge) continue;
+      entry.badge = render(row, name => read([name], true));
+      anchor(time).after(entry.badge.host);
+    }
+  }
+  const visibility = new IntersectionObserver(changes => {
+    for (const { target, isIntersecting } of changes) {
+      const entry = tracked.get(target);
+      if (!entry) continue;
+      entry.visible = isIntersecting;
+      if (!isIntersecting) remove(entry);
+    }
+    schedule();
+  });
+  function scan() {
+    frame = null;
+    for (const [time, entry] of tracked) {
+      if (time.isConnected) continue;
+      remove(entry);
+      visibility.unobserve(time);
+      tracked.delete(time);
+    }
+    const pending = [];
+    for (const time of document.querySelectorAll('time')) {
+      if (!tracked.has(time)) {
+        tracked.set(time, {});
+        visibility.observe(time);
+      }
+      const entry = tracked.get(time);
+      if (!entry.visible) continue;
+      const name = authorOf(time);
+      if (name === entry.name && (!entry.badge || entry.badge.host.previousSibling === anchor(time))) continue;
+      remove(entry);
+      if (!name) continue;
+      entry.name = name;
+      pending.push({ time, name, entry });
+    }
+    for (let i = 0; i < pending.length; i += 50) batch(pending.slice(i, i + 50));
+  }
+  function schedule() {
+    if (!disposed && !frame) frame = requestAnimationFrame(scan);
+  }
+  const observer = new MutationObserver(schedule);
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
+  document.addEventListener('visibilitychange', refresh);
+  scan();
+  return () => {
+    disposed = true;
+    observer.disconnect();
+    visibility.disconnect();
+    document.removeEventListener('visibilitychange', refresh);
+    clearTimeout(timer);
+    cancelAnimationFrame(frame);
+    for (const entry of tracked.values()) remove(entry);
+    tracked.clear();
+  };
+}
