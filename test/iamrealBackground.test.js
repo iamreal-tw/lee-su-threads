@@ -16,7 +16,7 @@ function environment() {
   const download = vi.fn(() => new Promise(resolve => pending.push(resolve)));
   const notify = vi.fn();
   const start = () => createSync({ storage, database, download, notify });
-  return { local, database, start, download, pending, notify, saved: () => saved };
+  return { local, storage, database, start, download, pending, notify, saved: () => saved };
 }
 
 it('shares the initial download across settings tabs and restores the result from the database', async () => {
@@ -81,4 +81,18 @@ it('retries an interrupted purge before reporting off, even after a background r
   expect(await env.start().status()).toEqual({ enabled: false });
   expect(env.saved()).toBeUndefined();
   expect(env.download).toHaveBeenCalledOnce();
+});
+
+it('cancels a pending download even if saving the off switch fails', async () => {
+  const env = environment();
+  const worker = env.start();
+  await worker.setEnabled(true);
+  vi.spyOn(env.storage, 'set').mockRejectedValueOnce(new Error('storage unavailable'));
+  await expect(worker.setEnabled(false)).rejects.toThrow();
+  expect(env.download.mock.calls[0][0].aborted).toBe(true);
+  env.pending[0]({ asOf: '2026-12-17' });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(env.saved()).toBeUndefined();
+  expect(await worker.status()).toMatchObject({ enabled: true, state: 'error' });
+  expect(await worker.setEnabled(false)).toEqual({ enabled: false });
 });

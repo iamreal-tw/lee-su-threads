@@ -11,7 +11,6 @@ export function openDatabase(name) {
   });
 }
 
-// A single transaction replaces the entire filtered snapshot, including artwork.
 export function transaction(db, mode, run) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(stores, mode);
@@ -28,6 +27,12 @@ export function transaction(db, mode, run) {
   });
 }
 
+export async function readCurrentMeta(db) {
+  const read = await transaction(db, 'readonly', store => store('meta').get('current'));
+  return read.result;
+}
+
+// A single transaction replaces the entire filtered snapshot, including artwork.
 export function replace(db, snapshot, meta) {
   return transaction(db, 'readwrite', store => {
     for (const name of stores) store(name).clear();

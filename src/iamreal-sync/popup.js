@@ -34,6 +34,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (current !== revision) return;
     toggle.disabled = false;
     if (!status) {
+      const saved = await storage.local.get('iamreal').catch(() => null);
+      if (current !== revision) return;
+      if (saved) toggle.checked = !!saved.iamreal?.enabled;
       output.textContent = t('unavailable');
       return;
     }

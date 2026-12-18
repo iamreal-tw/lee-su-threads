@@ -53,14 +53,21 @@ export function createSync({ storage, database, download, notify }) {
     setEnabled: enabled => enqueue(async () => {
       if (enabled && (await restore()).enabled) return status;
       const iamreal = { enabled, version: crypto.randomUUID() };
-      await storage.set({ iamreal });
       if (!enabled) {
         active?.abort();
         active = undefined;
         status = undefined;
+        try {
+          await storage.set({ iamreal });
+        } catch (error) {
+          // Other tabs must also stop showing "waiting" if the write failed.
+          notify();
+          throw error;
+        }
         await database.replace();
         status = { enabled: false };
       } else {
+        await storage.set({ iamreal });
         status = { ...iamreal, state: 'waiting' };
         active = new AbortController();
         void run(iamreal.version, active);

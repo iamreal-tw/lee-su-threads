@@ -1,5 +1,5 @@
 import { buildIndex, DAY } from './index.js';
-import { openDatabase, transaction, replace } from './database.js';
+import { openDatabase, readCurrentMeta, transaction, replace } from './database.js';
 
 function lookup(db, names, details) {
   return transaction(db, 'readonly', store => {
@@ -63,7 +63,7 @@ export function createProofStore(load, getConfig) {
       return enqueue(async (db, current) => {
         const config = await getConfig();
         if (!config?.enabled || config.version !== version) return null;
-        let meta = (await transaction(db, 'readonly', store => store('meta').get('current'))).result;
+        let meta = await readCurrentMeta(db);
         const elapsed = Date.now() - meta?.synced;
         if (meta?.version !== version || !(elapsed >= 0 && elapsed < DAY)) {
           const snapshot = buildIndex(await load(config));

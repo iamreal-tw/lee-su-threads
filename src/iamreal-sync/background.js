@@ -1,5 +1,5 @@
 import '../background.js';
-import { openDatabase, transaction, replace } from '../lib/iamreal/database.js';
+import { openDatabase, readCurrentMeta, replace } from '../lib/iamreal/database.js';
 import { downloadIndex } from '../lib/iamreal/download.js';
 import { createSync } from '../lib/iamreal/sync.js';
 
@@ -18,8 +18,7 @@ async function withDatabase(run) {
 const sync = createSync({
   storage: storage.local,
   database: {
-    current: () => withDatabase(async db =>
-      (await transaction(db, 'readonly', store => store('meta').get('current'))).result),
+    current: () => withDatabase(readCurrentMeta),
     replace: (index, meta) => withDatabase(db => replace(db, index, meta)),
   },
   download: signal => downloadIndex(fetch, signal),
@@ -37,3 +36,7 @@ runtime.onMessage.addListener((message, sender, respond) => {
   result.then(respond, () => respond(null));
   return true;
 });
+
+// Finish a purge interrupted by worker shutdown, even with no popup open.
+// A failed storage read is retried on the next status request.
+sync.status().catch(() => {});
