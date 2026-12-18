@@ -99,11 +99,9 @@ try {
     const link = iamrealNotice.querySelector('a');
     return { text: link.textContent, url: decodeURI(link.href), target: link.target, rel: link.rel };
   })()`);
-  const section = await a.evaluate("browserAPI.i18n.getUILanguage().startsWith('zh')")
-    ? '選用的島民證明同步僅測試版' : 'optional-island-proof-sync-test-build-only';
   assert.deepEqual(privacy, {
     text: await a.evaluate("t('details')"),
-    url: 'https://github.com/iamreal-tw/lee-su-threads/blob/main/PRIVACY.md#' + section,
+    url: 'https://github.com/iamreal-tw/lee-su-threads/blob/main/PRIVACY.md#' + await a.evaluate("t('privacySection')"),
     target: '_blank', rel: 'noopener noreferrer',
   });
   await a.evaluate('iamrealCancel.click()');

@@ -9,9 +9,7 @@ const t = (key, value) => browserAPI.i18n.getMessage('sync_' + key, value);
 
 document.addEventListener('DOMContentLoaded', () => {
   const details = document.createElement('a');
-  const section = browserAPI.i18n.getUILanguage().startsWith('zh')
-    ? '選用的島民證明同步僅測試版' : 'optional-island-proof-sync-test-build-only';
-  details.href = 'https://github.com/iamreal-tw/lee-su-threads/blob/main/PRIVACY.md#' + section;
+  details.href = 'https://github.com/iamreal-tw/lee-su-threads/blob/main/PRIVACY.md#' + t('privacySection');
   details.textContent = t('details');
   details.target = '_blank';
   details.rel = 'noopener noreferrer';

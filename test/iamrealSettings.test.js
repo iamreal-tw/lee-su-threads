@@ -37,7 +37,9 @@ it('keeps the first-use summary short and links to the detailed disclosures in a
     expect(section).toContain('test.iamreal.tw');
     expect(section).toContain('IP');
   }
-  for (const strings of Object.values(messages)) {
+  for (const [locale, strings] of Object.entries(messages)) {
+    const heading = sections[locale.startsWith('zh') ? 1 : 0].split('\n')[0];
+    expect(strings.privacySection).toBe(heading.toLowerCase().replace(/[()（）]/g, '').replaceAll(' ', '-'));
     expect(Object.keys(strings).sort()).toEqual(Object.keys(messages.zh_TW).sort());
     expect(strings.notice.match(/[。.!?]/g)).toHaveLength(3);
     expect(strings.notice).not.toMatch(/iamreal\.tw|\bIP\b/);
@@ -104,7 +106,7 @@ it('refreshes open settings on expiry and automatically retries while showing th
     .mockResolvedValueOnce({ enabled: true, state: 'error' })
     .mockResolvedValueOnce({ enabled: true, state: 'ready', synced: Date.now() + 86460000, asOf: '2026-12-18' });
   vi.stubGlobal('browser', {
-    i18n: { getUILanguage: () => 'zh-TW', getMessage: (key, value) => key + (value ?? '') },
+    i18n: { getMessage: (key, value) => key + (value ?? '') },
     runtime: { sendMessage, onMessage: { addListener() {} } },
     storage: { local: { get: async () => ({ iamreal: { enabled: true } }) }, onChanged: { addListener() {} } },
   });
