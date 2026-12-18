@@ -1,4 +1,4 @@
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { downloadIndex } from '../src/lib/iamreal/download.js';
 
 const now = Date.parse('2026-12-17T16:01:00Z');
@@ -30,7 +30,7 @@ it('downloads two bulk files for the Taiwan day without user data and accepts em
   ]);
   for (const [, options] of request.mock.calls) {
     expect(options).toEqual({ credentials: 'omit', referrerPolicy: 'no-referrer',
-      cache: 'no-store', redirect: 'error', signal });
+      cache: 'no-cache', redirect: 'error', signal });
   }
 });
 
@@ -74,5 +74,58 @@ it('never treats an absent or malformed owner file as permission to show all car
   for (const request of [files([card(id)], '', ['account-owner-settings.jsonl']),
     files([card(id)], '  '), files([card(id)], '{'), files([card(id)], lines([setting('short')]))]) {
     await expect(downloadIndex(request, undefined, now)).rejects.toThrow();
+  }
+});
+
+it('revalidates through the HTTP cache and never treats a bare 304 as empty settings', async () => {
+  // Fetch resolves a network 304 with the matching cached body and status 200.
+  const cached = lines([setting(null)]);
+  const request = vi.fn(async (url, options) => {
+    if (url.includes('/summary/')) return new Response(lines([card(id)]));
+    const response = new Response(null, { status: 304 });
+    return options.cache === 'no-cache' && response.status === 304 ? new Response(cached) : response;
+  });
+  expect((await downloadIndex(request, undefined, now)).authors.size).toBe(0);
+  await expect(downloadIndex(async url => url.includes('/summary/')
+    ? new Response(lines([card(id)])) : new Response(null, { status: 304 }), undefined, now)).rejects.toThrow();
+});
+
+it.each(['120', 'Thu, 17 Dec 2026 16:03:00 GMT'])('respects Retry-After %s on either required file', async header => {
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+  onTestFinished(() => clock.mockRestore());
+  for (const path of ['/summary/', '/account-owner-settings']) {
+    const request = async url => url.includes(path)
+      ? new Response('', { status: 429, headers: { 'Retry-After': header } })
+      : new Response('');
+    await expect(downloadIndex(request, undefined, now)).rejects.toMatchObject({ retryAt: now + 120000 });
+  }
+});
+
+it('waits for fresh artwork on each revalidation and never reuses a previous face', async () => {
+  const image = { key: 'face', allowed: true, title: 'Island', credit: 'Artist', src: 'data:image/png;base64,AA==' };
+  const signal = new AbortController().signal;
+  const request = files([card(id)], '');
+  const downloadArtwork = vi.fn()
+    .mockResolvedValueOnce(new Map([[id, image]]))
+    .mockResolvedValueOnce(new Map())
+    .mockRejectedValueOnce(new Error('artwork unavailable'));
+  const first = await downloadIndex(request, signal, now, downloadArtwork);
+  expect(downloadArtwork).toHaveBeenCalledWith(request, signal);
+  expect(first.authors.get('alice')[0].face).toBe('face');
+  expect(first.faces.get('face').credit).toBe('Artist');
+  const next = await downloadIndex(request, signal, now + 86400000, downloadArtwork);
+  expect(next.authors.get('alice')[0].face).toBeNull();
+  expect(next.faces.size).toBe(0);
+  await expect(downloadIndex(request, signal, now, downloadArtwork)).rejects.toThrow('artwork unavailable');
+});
+
+it('waits for the longest Retry-After even when the other file fails first', async ({ onTestFinished }) => {
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+  onTestFinished(() => clock.mockRestore());
+  for (const status of [429, 500]) {
+    const request = async url => url.includes('/summary/')
+      ? new Response(null, { status, headers: { 'Retry-After': '120' } })
+      : new Response(null, { status: 429, headers: { 'Retry-After': '600' } });
+    await expect(downloadIndex(request, undefined, now)).rejects.toMatchObject({ retryAt: now + 600000 });
   }
 });

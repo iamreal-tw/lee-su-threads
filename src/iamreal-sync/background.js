@@ -2,6 +2,7 @@ import '../background.js';
 import { openDatabase, readCurrentMeta, replace } from '../lib/iamreal/database.js';
 import { downloadArtwork } from '../lib/iamreal/artwork.js';
 import { downloadIndex } from '../lib/iamreal/download.js';
+import { lookup } from '../lib/iamreal/store.js';
 import { createSync } from '../lib/iamreal/sync.js';
 
 const browserAPI = typeof browser !== 'undefined' ? browser : chrome;
@@ -20,11 +21,18 @@ const sync = createSync({
   storage: storage.local,
   database: {
     current: () => withDatabase(readCurrentMeta),
+    read: (names, details) => withDatabase(db => lookup(db, names, details)),
     replace: (index, meta) => withDatabase(db => replace(db, index, meta)),
   },
   download: signal => downloadIndex(fetch, signal, Date.now(), downloadArtwork),
-  // The popup may have closed before the download completed.
-  notify: () => runtime.sendMessage({ type: 'IAMREAL_CHANGED' }).catch(() => {}),
+  notify() {
+    const message = { type: 'IAMREAL_CHANGED' };
+    // A popup or tab may close between enumeration and delivery.
+    runtime.sendMessage(message).catch(() => {});
+    browserAPI.tabs.query({ url: 'https://www.threads.com/*' }).then(tabs => {
+      for (const tab of tabs) browserAPI.tabs.sendMessage(tab.id, message).catch(() => {});
+    }).catch(() => {});
+  },
 });
 
 runtime.onMessage.addListener((message, sender, respond) => {
@@ -40,4 +48,4 @@ runtime.onMessage.addListener((message, sender, respond) => {
 
 // Finish a purge interrupted by worker shutdown, even with no popup open.
 // A failed storage read is retried on the next status request.
-sync.status().catch(() => {});
+sync.initialize().catch(() => {});
