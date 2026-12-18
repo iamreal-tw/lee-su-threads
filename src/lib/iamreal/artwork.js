@@ -66,7 +66,7 @@ async function downloadFaces(list, get, signal) {
     pending.get(url).push(row);
   }
   const queue = pending.entries();
-  async function next() {
+  async function downloadQueuedThumbnails() {
     for (const [url, rows] of queue) {
       if (signal.aborted) return;
       let src;
@@ -80,7 +80,7 @@ async function downloadFaces(list, get, signal) {
       }
     }
   }
-  await Promise.all(Array.from({ length: Math.min(4, pending.size) }, next));
+  await Promise.all(Array.from({ length: Math.min(4, pending.size) }, downloadQueuedThumbnails));
   return faces;
 }
 

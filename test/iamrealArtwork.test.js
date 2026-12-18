@@ -157,3 +157,23 @@ it('abandons a stalled thumbnail before the proof sync deadline', async () => {
     vi.useRealTimers();
   }
 });
+
+it('drops only the withdrawn code when another listing still uses the same cropped PNG', async () => {
+  const shared = { ...bear, code: 'shared', credit: '@alice', licence: 'face-terms', crop: '10-10-110' };
+  const original = { ...bear, crop: shared.crop };
+  const map = mapping(shared.code);
+  const initial = await downloadArtwork(files({ map, list: lines([original, shared]) }));
+  expect(initial.get(first).src).toBe(initial.get(second).src);
+
+  // Stopped for new choices still means listed. Neither a shared URL nor a
+  // stale map entry grants display permission to the other code.
+  for (const list of [[shared], [{ ...original, licence: 'unknown' }, shared]]) {
+    const request = files({ map, list: lines(list) });
+    expect(await downloadArtwork(request)).toEqual(new Map([[second, {
+      key: 'shared', title: bear.name, credit: '@alice', allowed: true, src,
+    }]]));
+    expect(request.mock.calls.slice(2).map(([url]) => url)).toEqual([
+      'https://test.iamreal.tw/face-img/' + sha256 + '.small.10-10-110.png',
+    ]);
+  }
+});

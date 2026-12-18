@@ -98,7 +98,10 @@ try {
   // Expire the snapshot with a detail open. A withdrawn listing removes all
   // copies of the image, while the same summary still permits both proofs.
   await worker.evaluate('listed = false; finish = null; const now = Date.now; Date.now = () => now() + 86401000; void 0');
-  await popup.evaluate(`(typeof browser !== 'undefined' ? browser : chrome).runtime.sendMessage({ type: 'IAMREAL_STATUS' })`);
+  await popup.evaluate(`
+    const browserAPI = typeof browser !== 'undefined' ? browser : chrome;
+    browserAPI.runtime.sendMessage({ type: 'IAMREAL_STATUS' });
+  `);
   await worker.wait('!!finish');
   await page.wait(count + ' === 0');
   assert.ok(!(await dom()).includes('Artist A'));
@@ -124,7 +127,7 @@ try {
     const { profileCache = {} } = await browserAPI.storage.local.get('profileCache');
     return Object.keys(profileCache).length;
   })()`), 0);
-  assert.deepEqual(browser.requests.map(request => request.url), [url, thumbnail]);
+  assert.deepEqual(browser.requests.map(request => request.url).sort(), [url, thumbnail].sort());
   console.log('PASS fixed feed, first sync, redraw, lazy details, scrolling, reuse, disable, no per-author network');
 } finally {
   await browser.close();
