@@ -44,6 +44,11 @@ try {
   await popup.wait('!autoQueryToggle.checked');
   await popup.evaluate('iamrealToggle.click()');
   await popup.wait('iamrealToggle.checked && !autoQueryToggle.checked');
+  await popup.wait(`(async () => {
+    const browserAPI = typeof browser !== 'undefined' ? browser : chrome;
+    const state = await browserAPI.storage.local.get(['autoQueryEnabled', 'iamrealDemo']);
+    return state.autoQueryEnabled === false && state.iamrealDemo?.enabled;
+  })()`);
   await popup.evaluate('document.querySelector(".stat-card a[target=_blank]").click()');
   const { evaluate, wait, command } = await browser.attach((await browser.target('/demo.html')).targetId);
   await wait('document.querySelectorAll(".iamreal-badge").length === 8');
@@ -80,6 +85,7 @@ try {
   }
   await evaluate("let previousBadge = badge('alice')");
   assert.ok(await evaluate(`!document.querySelector('.repost .iamreal-badge') &&
+    badge('island_notes').textContent === t('age', 104) &&
     document.querySelectorAll('article article .iamreal-badge').length === 2 &&
     !badge('a_day_out') && badge('alice').textContent === t('short', 2) &&
     badge('yama_diary').textContent === '' && badge('island_window').textContent === t('age', 91) &&
@@ -103,7 +109,7 @@ try {
     return [number.textContent, hero.querySelector('figcaption').textContent,
       number.getBoundingClientRect().left > hero.querySelector('figure').getBoundingClientRect().right,
       Math.abs(age.getBoundingClientRect().top - range.getBoundingClientRect().top) < 4,
-      age.textContent, date.textContent, hero.lastElementChild.lastElementChild.textContent];
+      age.textContent, date.textContent, hero.querySelector('.switch-count').textContent];
   })`), await evaluate(`[
     ['79CB2PYNKX', 1, 0], ['41JETQVRBX', 18, 2], ['02EKRM98YW', 33, 0],
     ['64FE9W5VTB', 67, 1], ['7ARP2QDTH4', 90, 0],
@@ -157,7 +163,9 @@ try {
   await hover("badge('alice').querySelector('img')");
   await wait("!!panel('alice')");
   assert.ok(await evaluate(`panel('alice').textContent.includes(t('hidden')) &&
-    !panel('alice').outerHTML.includes(account) && panel('alice').querySelectorAll('.span a').length === 2`));
+    !panel('alice').outerHTML.includes(account) && panel('alice').querySelectorAll('.span a').length === 2 &&
+    Array.from(panel('alice').querySelectorAll('.span')).some(row =>
+      !row.querySelector('a') && row.textContent.includes(' – ') && row.textContent.includes(t('hidden')))`));
   for (const scenario of ['inactive', 'reassigned', 'none']) {
     await choose(scenario);
     assert.equal(await evaluate('!!badge(account)'), false, scenario);

@@ -1,6 +1,8 @@
 import { findPostContainer, isUserListContext } from '../domHelpers.js';
 import { username, taiwanDate, DAY } from './index.js';
 
+export const MAX_AUTHORS_PER_READ = 50;
+
 export function authorOf(time) {
   if (/^\/activity(?:\/|$)/.test(time.ownerDocument.location.pathname) || time.closest('[role="dialog"]')) return null;
   const post = findPostContainer(time);
@@ -16,7 +18,9 @@ export function authorOf(time) {
     for (const a of row.querySelectorAll('a[href^="/@"]')) {
       const name = username(a.getAttribute('href').match(/^\/@([\w.]+)(?:[?#]|$)/)?.[1]);
       if (!name || findPostContainer(a) !== post) continue;
-      if (!permalink && (a.parentElement !== row || a.textContent.trim().startsWith('@') ||
+      // A mention can have its @ inside the link or immediately before it.
+      if (a.textContent.trim().startsWith('@') || a.previousSibling?.textContent?.trimEnd().endsWith('@')) continue;
+      if (!permalink && (a.parentElement !== row ||
           !(a.compareDocumentPosition(time) & a.DOCUMENT_POSITION_FOLLOWING))) continue;
       names.add(name);
     }
@@ -112,7 +116,9 @@ export function watchFeed({ read, render, status }) {
       entry.name = name;
       pending.push({ time, name, entry });
     }
-    for (let i = 0; i < pending.length; i += 50) batch(pending.slice(i, i + 50));
+    for (let i = 0; i < pending.length; i += MAX_AUTHORS_PER_READ) {
+      batch(pending.slice(i, i + MAX_AUTHORS_PER_READ));
+    }
   }
   function schedule() {
     if (!disposed && !frame) frame = requestAnimationFrame(scan);

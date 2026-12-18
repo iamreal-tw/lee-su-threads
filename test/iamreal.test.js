@@ -103,6 +103,7 @@ describe('author identification', () => {
     expect(find('<article><div><p><a href="/@alice">@alice</a> 轉貼</p>' +
       '<div><span><time>1h</time></span></div></div></article>')).toBeNull();
     expect(find('<article><div><a href="/@alice">@alice</a><time>1h</time></div></article>')).toBeNull();
+    expect(find('<article><div>@<a href="/@alice">alice</a><span><time>2天</time></span></div></article>')).toBeNull();
   });
   it('skips ambiguous, inconsistent, notification and dialog rows', () => {
     expect(find('<article><div><time></time></div><p><a href="/@mention"></a></p></article>')).toBeNull();
@@ -115,6 +116,9 @@ describe('author identification', () => {
 });
 
 it('includes all card and popup messages in each supported locale', () => {
+  expect(messages.zh_TW.disclaimer).toBe(
+    '有人用一張自然人憑證，表示這個 Threads 帳號是台灣人。這不代表帳號屬於持卡人。'
+  );
   expect(Object.keys(messages).sort()).toEqual(['en', 'ja', 'ko', 'zh_CN', 'zh_TW']);
   for (const strings of Object.values(messages)) {
     expect(Object.keys(strings).sort()).toEqual(Object.keys(messages.zh_TW).sort());

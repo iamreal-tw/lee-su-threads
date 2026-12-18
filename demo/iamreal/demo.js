@@ -1,3 +1,4 @@
+import { element } from '../../src/lib/iamreal/dom.js';
 import { createBadge } from '../../src/lib/iamreal/card.js';
 import { watchFeed } from '../../src/lib/iamreal/feed.js';
 import { save, statusText, t } from './settings.js';
@@ -16,34 +17,28 @@ const posts = [
   ['island_window', '', '過了頭城就能看到海了。', '#44658c'],
 ];
 
-function node(tag, text = '', className = '') {
-  const el = document.createElement(tag);
-  el.className = className;
-  el.textContent = text;
-  return el;
-}
 function profile(name) {
-  const link = node('a', name);
+  const link = element('a', name);
   link.setAttribute('href', '/@' + name);
   link.addEventListener('click', e => e.preventDefault());
   return link;
 }
 
 const main = document.querySelector('main');
-const repost = node('div', '', 'repost');
+const repost = element('div', '', 'repost');
 repost.append(profile('yama_diary'), ' 轉貼了這篇貼文');
 main.append(repost);
 let parent;
 for (const [name, location, copy, color, reply] of posts) {
-  const post = node('article', '', reply ? 'reply' : '');
-  const avatar = node('span', name[0].toUpperCase(), 'avatar');
+  const post = element('article', '', reply ? 'reply' : '');
+  const avatar = element('span', name[0].toUpperCase(), 'avatar');
   avatar.style.backgroundColor = color;
-  const body = node('div');
-  const by = node('div', '', 'by');
-  const time = node('span', '');
-  time.append(node('time', '2天'), location ? ' · ' + location : '');
+  const body = element('div');
+  const by = element('div', '', 'by');
+  const time = element('span', '');
+  time.append(element('time', '2天'), location ? ' · ' + location : '');
   by.append(profile(name), time);
-  const text = node('p', copy);
+  const text = element('p', copy);
   if (name === 'a_day_out') text.prepend('@', profile('alice'), ' ');
   body.append(by, text);
   post.append(avatar, body);

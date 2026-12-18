@@ -1,12 +1,6 @@
+import { element } from './dom.js';
 import style from './card.css';
 import { daysSince } from './index.js';
-
-function element(tag, text = '', className = '') {
-  const node = document.createElement(tag);
-  node.textContent = text;
-  node.className = className;
-  return node;
-}
 
 function link(text, href) {
   const node = element('a', text);
@@ -40,7 +34,7 @@ function section(card, t) {
   const when = element('div');
   when.append(element('strong', t('age', days), days > 90 ? 'late' : ''), '（' + date(card.last) + '）');
   info.append(t('number') + ' ', number, when,
-    element('div', card.switches == null ? t('unknown') : t('count', card.switches)));
+    element('div', card.switches == null ? t('unknown') : t('count', card.switches), 'switch-count'));
   hero.append(face, info);
   body.append(hero, element('h3', t('history')));
   for (const { name, from, to } of card.history) {
