@@ -3,7 +3,7 @@
 import { build } from 'esbuild';
 import { cp, readFile, writeFile } from 'node:fs/promises';
 
-export async function buildProofExtension({ variant, entryPoints, messages, prefix, nameKey, firefoxId }) {
+export async function buildProofExtension({ variant, entryPoints, messages, prefix, nameKey, firefoxId, hostPermissions = [] }) {
   for (const browser of ['chrome', 'firefox']) {
     const outdir = 'dist/' + variant + '/' + browser;
     await cp('dist/' + browser, outdir, { recursive: true });
@@ -14,6 +14,7 @@ export async function buildProofExtension({ variant, entryPoints, messages, pref
     const manifestPath = outdir + '/manifest.json';
     const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
     manifest.name = '__MSG_' + prefix + nameKey + '__';
+    manifest.host_permissions.push(...hostPermissions);
     if (browser === 'firefox') manifest.browser_specific_settings.gecko.id = firefoxId;
     await writeFile(manifestPath, JSON.stringify(manifest, null, 2));
     for (const [locale, strings] of Object.entries(messages)) {

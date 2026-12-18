@@ -1,5 +1,6 @@
 import '../background.js';
 import { openDatabase, readCurrentMeta, replace } from '../lib/iamreal/database.js';
+import { downloadArtwork } from '../lib/iamreal/artwork.js';
 import { downloadIndex } from '../lib/iamreal/download.js';
 import { createSync } from '../lib/iamreal/sync.js';
 
@@ -21,7 +22,7 @@ const sync = createSync({
     current: () => withDatabase(readCurrentMeta),
     replace: (index, meta) => withDatabase(db => replace(db, index, meta)),
   },
-  download: signal => downloadIndex(fetch, signal),
+  download: signal => downloadIndex(fetch, signal, Date.now(), downloadArtwork),
   // The popup may have closed before the download completed.
   notify: () => runtime.sendMessage({ type: 'IAMREAL_CHANGED' }).catch(() => {}),
 });
