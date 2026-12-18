@@ -63,8 +63,9 @@ it('tears down a simulated feed and its open proof detail when the setting chang
   try {
     const card = { number: '7K2Q9FM4XD', last: '2026-12-17', history: [] };
     const proof = { name: 'alice', count: 1, items: [card] };
+    const synced = Date.now();
     watchSetting(storage, config => config?.enabled ? watchFeed({
-      read: async () => ({ asOf: '2026-12-18', synced: Date.now(), rows: [proof] }),
+      read: async () => ({ asOf: '2026-12-18', synced, rows: [proof] }),
       render: (result, load) => createBadge(result, load, key => key),
       status: () => {},
     }) : undefined);
@@ -80,4 +81,36 @@ it('tears down a simulated feed and its open proof detail when the setting chang
     shadow.mockRestore();
     vi.unstubAllGlobals();
   }
+});
+
+it('refreshes open settings on expiry and automatically retries while showing the failure', async ({ onTestFinished }) => {
+  vi.useFakeTimers();
+  const stats = document.createElement('div');
+  stats.className = 'stats';
+  document.body.append(stats);
+  vi.doMock('../src/popup.js', () => ({}));
+  const sendMessage = vi.fn()
+    .mockResolvedValueOnce({ enabled: true, state: 'ready', synced: Date.now(), asOf: '2026-12-17' })
+    .mockResolvedValueOnce({ enabled: true, state: 'error' })
+    .mockResolvedValueOnce({ enabled: true, state: 'ready', synced: Date.now() + 86460000, asOf: '2026-12-18' });
+  vi.stubGlobal('browser', {
+    i18n: { getMessage: (key, value) => key + (value ?? '') },
+    runtime: { sendMessage, onMessage: { addListener() {} } },
+    storage: { local: { get: async () => ({ iamreal: { enabled: true } }) }, onChanged: { addListener() {} } },
+  });
+  onTestFinished(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.doUnmock('../src/popup.js');
+    document.body.replaceChildren();
+  });
+  await import('../src/iamreal-sync/popup.js');
+  document.dispatchEvent(new Event('DOMContentLoaded'));
+  await vi.advanceTimersByTimeAsync(86399999);
+  const output = document.querySelector('#iamrealStatus');
+  expect(output.textContent).toContain('2026-12-17');
+  await vi.advanceTimersByTimeAsync(1);
+  expect(output.textContent).toBe('sync_error');
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(output.textContent).toContain('2026-12-18');
 });

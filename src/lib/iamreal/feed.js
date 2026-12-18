@@ -1,5 +1,5 @@
 import { findPostContainer, isUserListContext } from '../domHelpers.js';
-import { username, taiwanDate, DAY } from './index.js';
+import { username, taiwanDate, DAY, isFresh } from './index.js';
 
 export const MAX_AUTHORS_PER_READ = 50;
 
@@ -42,6 +42,7 @@ function anchor(time) {
 export function watchFeed({ read, render, status }) {
   const tracked = new Map();
   let disposed = false;
+  let revision = 0;
   let frame, timer, retry, synced, today;
 
   function remove(entry) {
@@ -51,36 +52,60 @@ export function watchFeed({ read, render, status }) {
     entry.name = null;
   }
   function invalidate() {
+    revision++;
+    synced = undefined;
+    clearTimeout(timer);
+    clearTimeout(retry);
+    retry = undefined;
     for (const entry of tracked.values()) remove(entry);
     schedule();
   }
+  function outdated(result) {
+    return today !== taiwanDate() || !isFresh(synced) || (result && result.synced !== synced);
+  }
   function refresh() {
     if (disposed) return;
-    if (today !== taiwanDate() || Date.now() - synced >= DAY || Date.now() < synced) invalidate();
+    if (outdated()) invalidate();
   }
   function plan(result) {
     status(result);
     if (!result) {
-      retry ??= setTimeout(() => { retry = undefined; invalidate(); }, 60000);
+      retry ??= setTimeout(invalidate, 60000);
       return;
     }
     clearTimeout(timer);
     today = taiwanDate();
     synced = result.synced;
     const midnight = Date.parse(today) + DAY - 8 * 3600000;
-    timer = setTimeout(invalidate, Math.max(10, Math.min(midnight, synced + DAY) - Date.now() + 1));
+    timer = setTimeout(invalidate, Math.max(0, Math.min(midnight, synced + DAY) - Date.now()));
   }
   async function batch(entries) {
+    const current = revision;
     const names = [...new Set(entries.map(e => e.name))];
-    const result = await read(names, false).catch(() => null);
-    if (disposed) return;
+    const response = await read(names, false).catch(() => null);
+    if (disposed || current !== revision) return;
+    const result = isFresh(response?.synced) ? response : null;
+    // A suspended tab may receive a new batch before its old timer fires.
+    // Re-read every visible row before adopting a different snapshot.
+    if (synced !== undefined && outdated(result)) {
+      invalidate();
+      return;
+    }
     plan(result);
     const rows = new Map(result?.rows.map(row => [row.name, row]));
     for (const { time, name, entry } of entries) {
       const row = rows.get(name);
       if (!row || tracked.get(time) !== entry || entry.name !== name ||
           !time.isConnected || authorOf(time) !== name || entry.badge) continue;
-      entry.badge = render(row, name => read([name], true));
+      entry.badge = render(row, async name => {
+        const detail = await read([name], true);
+        if (disposed || current !== revision) return null;
+        if (outdated(detail)) {
+          invalidate();
+          return null;
+        }
+        return detail;
+      });
       anchor(time).after(entry.badge.host);
     }
   }
