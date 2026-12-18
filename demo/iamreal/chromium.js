@@ -18,9 +18,9 @@ export async function until(check, description) {
   throw new Error('Timed out waiting for ' + description);
 }
 
-export async function launch(executable) {
+export async function launch(executable, directory = 'dist/iamreal-demo/chrome') {
   const profile = await mkdtemp(join(tmpdir(), 'iamreal-demo-'));
-  const extension = resolve('dist/iamreal-demo/chrome');
+  const extension = resolve(directory);
   const child = spawn(executable, [
     '--headless', '--log-level=3', '--no-first-run', '--disable-background-networking',
     '--disable-component-update', '--use-mock-keychain', '--password-store=basic',
