@@ -3,6 +3,11 @@ export const DAY = 86400000;
 export const taiwanDate = (now = Date.now()) =>
   new Date(now + 8 * 3600000).toISOString().slice(0, 10);
 
+export function isFresh(synced) {
+  const age = Date.now() - synced;
+  return Number.isFinite(synced) && age >= 0 && age < DAY;
+}
+
 export function daysSince(date, now = Date.now()) {
   return (Date.parse(taiwanDate(now)) - Date.parse(date)) / DAY;
 }

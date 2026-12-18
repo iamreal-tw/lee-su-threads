@@ -1,7 +1,7 @@
 import { buildIndex, DAY } from './index.js';
 import { openDatabase, readCurrentMeta, transaction, replace } from './database.js';
 
-function lookup(db, names, details) {
+export function lookup(db, names, details) {
   return transaction(db, 'readonly', store => {
     const result = [];
     const images = new Map();
