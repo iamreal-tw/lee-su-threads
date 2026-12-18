@@ -120,3 +120,23 @@ it('refreshes open settings on expiry and automatically retries while showing th
   await vi.advanceTimersByTimeAsync(60000);
   expect(output.title).toContain('2026-12-18');
 });
+
+it('restores a marker toggle and reports a failed preference write', async () => {
+  const { addProofSettings } = await import('../src/lib/iamreal/settings.js');
+  const html = new DOMParser().parseFromString(readFileSync('src/popup.html', 'utf8'), 'text/html');
+  document.body.append(html.querySelector('.stats'));
+  const storage = {
+    local: { get: async () => ({}), set: async () => { throw new Error('Storage full'); } },
+    onChanged: { addListener() {} },
+  };
+  try {
+    addProofSettings({ storage }, key => key);
+    await Promise.resolve();
+    const marker = document.querySelector('#iamrealMarkAge');
+    marker.click();
+    await vi.waitFor(() => expect(marker.checked).toBe(true));
+    expect(marker.closest('.stat-card').textContent).toContain('saveError');
+  } finally {
+    document.body.replaceChildren();
+  }
+});

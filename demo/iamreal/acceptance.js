@@ -209,6 +209,11 @@ try {
   await wait("by('alice').querySelectorAll('.iamreal-badge').length === 1");
   await popup.evaluate("iamrealToggle.click()");
   await wait("!enabled.checked && !document.querySelector('.iamreal-badge')");
+  await evaluate('enabled.click()');
+  await wait("!!badge('alice') && !document.querySelector('#iamrealNotice')");
+  await popup.wait('iamrealToggle.checked');
+  await evaluate('enabled.click()');
+  await popup.wait('!iamrealToggle.checked');
   assert.equal(browser.requests.length, destinations.length);
   console.log('PASS selection, no fallback, hidden alias, collision, redraw, disable');
 } finally {

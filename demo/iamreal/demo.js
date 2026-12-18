@@ -1,3 +1,4 @@
+import { bindProofToggle } from '../../src/lib/iamreal/settings.js';
 import { markerKeys, watchSettings } from '../../src/lib/iamreal/watchSetting.js';
 import { element } from '../../src/lib/iamreal/dom.js';
 import { createBadge } from '../../src/lib/iamreal/card.js';
@@ -71,5 +72,6 @@ function apply({ iamrealDemo: config, ...markers }) {
     },
   });
 }
-enabled.onchange = scenario.onchange = () => save(enabled.checked, scenario.value);
+bindProofToggle(browserAPI, t, enabled, output, value => save(value, scenario.value));
+scenario.onchange = () => save(enabled.checked, scenario.value);
 watchSettings(browserAPI.storage, ['iamrealDemo', ...markerKeys], apply);

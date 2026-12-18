@@ -34,10 +34,33 @@ function askBeforeEnabling(t, cancelText) {
   });
 }
 
+export function bindProofToggle({ storage, i18n }, t, toggle, output, setEnabled) {
+  document.head.append(element('style', style));
+  toggle.addEventListener('change', async () => {
+    const enabled = toggle.checked;
+    toggle.disabled = true;
+    try {
+      if (enabled) {
+        toggle.checked = false;
+        const { iamrealConfirmed } = await storage.local.get('iamrealConfirmed');
+        if (!iamrealConfirmed) {
+          if (!await askBeforeEnabling(t, i18n.getMessage('cancel'))) return;
+          await storage.local.set({ iamrealConfirmed: true });
+        }
+      }
+      await setEnabled(enabled);
+    } catch {
+      toggle.checked = !enabled;
+      output.textContent = t('saveError');
+    } finally {
+      toggle.disabled = false;
+    }
+  });
+}
+
 export function addProofSettings({ storage, i18n }, t, setEnabled) {
   const grid = document.querySelector('.stats');
   grid.classList.add('proof-settings');
-  document.head.append(element('style', style));
   const template = grid.querySelector('#autoQueryToggle').closest('.stat-card');
   function addToggle(id, key) {
     const card = template.cloneNode(true);
@@ -60,32 +83,29 @@ export function addProofSettings({ storage, i18n }, t, setEnabled) {
   toggle.setAttribute('aria-describedby', output.id);
   toggle.closest('.stat-card').append(output);
 
-  toggle.addEventListener('change', async () => {
-    const enabled = toggle.checked;
-    toggle.disabled = true;
-    try {
-      if (enabled) {
-        toggle.checked = false;
-        const { iamrealConfirmed } = await storage.local.get('iamrealConfirmed');
-        if (!iamrealConfirmed) {
-          if (!await askBeforeEnabling(t, i18n.getMessage('cancel'))) return;
-          await storage.local.set({ iamrealConfirmed: true });
-        }
-      }
-      await setEnabled(enabled);
-    } catch {
-      output.textContent = t('unavailable');
-    } finally {
-      toggle.disabled = false;
-    }
-  });
+  bindProofToggle({ storage, i18n }, t, toggle, output, setEnabled);
 
   const markers = {
     iamrealMarkChanges: addToggle('iamrealMarkChanges', 'markChanges'),
     iamrealMarkAge: addToggle('iamrealMarkAge', 'markAge'),
   };
   for (const [key, input] of Object.entries(markers)) {
-    input.addEventListener('change', () => storage.local.set({ [key]: input.checked }));
+    const error = element('output', '', 'stat-sublabel');
+    input.closest('.stat-card').append(error);
+    input.addEventListener('change', async () => {
+      const checked = input.checked;
+      input.disabled = true;
+      error.textContent = '';
+      try {
+        await storage.local.set({ [key]: checked });
+      } catch {
+        const saved = await storage.local.get(key).catch(() => null);
+        input.checked = saved ? saved[key] !== false : !checked;
+        error.textContent = t('saveError');
+      } finally {
+        input.disabled = false;
+      }
+    });
   }
   watchSettings(storage, markerKeys, values => {
     for (const [key, input] of Object.entries(markers)) {

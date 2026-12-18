@@ -42,9 +42,9 @@
   width: min(440px, 92vw);
   max-height: 92vh;
   padding: 18px;
-  color: var(--text-primary);
-  background: var(--bg-gradient-start);
-  border: 1px solid var(--border-color);
+  color: var(--text-primary, var(--ink));
+  background: var(--bg-gradient-start, var(--paper));
+  border: 1px solid var(--border-color, var(--line));
   border-radius: 12px;
   font: 13px/1.6 system-ui, sans-serif;
 }
@@ -55,7 +55,7 @@
   padding: 8px 16px;
   border: 0;
   border-radius: 8px;
-  background: var(--bg-overlay-10);
+  background: var(--bg-overlay-10, var(--bg));
   color: inherit;
   cursor: pointer;
 }

@@ -1,7 +1,7 @@
 import '../../src/popup.js';
 
 const browserAPI = typeof browser !== 'undefined' ? browser : chrome;
-import { addProofSettings, shortDate } from '../../src/lib/iamreal/settings.js';
+import { addProofSettings } from '../../src/lib/iamreal/settings.js';
 import { watchSettings } from '../../src/lib/iamreal/watchSetting.js';
 import { save, statusText, t } from './settings.js';
 
@@ -22,8 +22,6 @@ document.addEventListener('DOMContentLoaded', () => {
     toggle.checked = !!config?.enabled;
     scenario = config?.scenario || 'all';
     output.title = statusText(config, status);
-    output.textContent = !config?.enabled ? t('off')
-      : !status || status.version !== config.version ? t('pending')
-      : status.synced ? t('synced', shortDate(status.synced)) : t('unavailable');
+    output.textContent = statusText(config, status, true);
   });
 });
