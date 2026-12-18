@@ -19,7 +19,7 @@ function tab(read) {
   vi.stubGlobal('IntersectionObserver', class {
     constructor(callback) { this.callback = callback; }
     observe(target) {
-      if (target === time) this.callback([{ target, isIntersecting: true }]);
+      if (post.contains(target)) this.callback([{ target, isIntersecting: true }]);
     }
     disconnect() {}
   });
@@ -49,6 +49,10 @@ function setup(onTestFinished) {
 
 it('drops both open details at expiry and rebuilds from current files after an offline retry', async ({ onTestFinished }) => {
   const { open, roots } = setup(onTestFinished);
+  async function openDetails() {
+    for (const root of roots()) root.querySelector('button').click();
+    await vi.advanceTimersByTimeAsync(0);
+  }
   const card = digit => ({
     scoped_id: digit.repeat(52), last_card_proof: '2026-09-19',
     accounts: { threads: [
@@ -94,9 +98,8 @@ it('drops both open details at expiry and rebuilds from current files after an o
   for (const root of roots()) {
     expect(root.querySelector('.late').textContent).toBe('age91');
     expect(root.querySelector('button').textContent).toContain('more1');
-    root.querySelector('button').click();
   }
-  await vi.advanceTimersByTimeAsync(0);
+  await openDetails();
   const old = roots();
   for (const root of old) expect(root.querySelector('aside').textContent).toContain('@previous');
   offline = true;
@@ -114,9 +117,8 @@ it('drops both open details at expiry and rebuilds from current files after an o
   expect(roots()).toHaveLength(2);
   for (const root of roots()) {
     expect(root.querySelector('button').textContent).not.toContain('more');
-    root.querySelector('button').click();
   }
-  await vi.advanceTimersByTimeAsync(0);
+  await openDetails();
   for (const root of roots()) expect(root.querySelector('aside').textContent).not.toContain('@previous');
 
   settings = '';
@@ -125,9 +127,8 @@ it('drops both open details at expiry and rebuilds from current files after an o
   expect(roots()).toHaveLength(2);
   for (const root of roots()) {
     expect(root.querySelector('button').textContent).toContain('more1');
-    root.querySelector('button').click();
   }
-  await vi.advanceTimersByTimeAsync(0);
+  await openDetails();
   for (const root of roots()) {
     const sections = root.querySelectorAll('section');
     expect(sections[0].textContent).not.toContain('@previous');
@@ -148,4 +149,33 @@ it('ignores an expired response delivered after the tab resumes', async ({ onTes
   await response.promise;
   await Promise.resolve();
   expect(roots()).toHaveLength(0);
+});
+
+it('removes the previous snapshot when a new batch beats the suspended expiry timer', async ({ onTestFinished }) => {
+  const { open, roots } = setup(onTestFinished);
+  let synced = Date.now();
+  const item = { last: '2026-12-17', number: '7K2Q9FM4XD', history: [] };
+  open(async names => ({
+    synced, asOf: '2026-12-18',
+    rows: names.map(name => ({ name, count: 1, items: [item] })),
+  }));
+  await vi.advanceTimersByTimeAsync(50);
+  const [old] = roots();
+  old.querySelector('button').click();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(old.querySelector('aside')).toBeTruthy();
+
+  // Another tab completed a refresh while this one was asleep. Its timer
+  // hasn't fired yet, but the page has already inserted another visible post.
+  synced += DAY + 1000;
+  vi.setSystemTime(synced);
+  const row = document.createElement('div');
+  const link = document.createElement('a');
+  link.href = '/@another';
+  row.append(link, document.createElement('time'));
+  document.querySelector('article').append(row);
+  await vi.advanceTimersByTimeAsync(100);
+  expect(old.host.isConnected).toBe(false);
+  expect(old.querySelector('aside')).toBeNull();
+  expect(roots()).toHaveLength(2);
 });

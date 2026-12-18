@@ -100,3 +100,32 @@ it.each(['120', 'Thu, 17 Dec 2026 16:03:00 GMT'])('respects Retry-After %s on ei
     await expect(downloadIndex(request, undefined, now)).rejects.toMatchObject({ retryAt: now + 120000 });
   }
 });
+
+it('waits for fresh artwork on each revalidation and never reuses a previous face', async () => {
+  const image = { key: 'face', allowed: true, title: 'Island', credit: 'Artist', src: 'data:image/png;base64,AA==' };
+  const signal = new AbortController().signal;
+  const request = files([card(id)], '');
+  const downloadArtwork = vi.fn()
+    .mockResolvedValueOnce(new Map([[id, image]]))
+    .mockResolvedValueOnce(new Map())
+    .mockRejectedValueOnce(new Error('artwork unavailable'));
+  const first = await downloadIndex(request, signal, now, downloadArtwork);
+  expect(downloadArtwork).toHaveBeenCalledWith(request, signal);
+  expect(first.authors.get('alice')[0].face).toBe('face');
+  expect(first.faces.get('face').credit).toBe('Artist');
+  const next = await downloadIndex(request, signal, now + 86400000, downloadArtwork);
+  expect(next.authors.get('alice')[0].face).toBeNull();
+  expect(next.faces.size).toBe(0);
+  await expect(downloadIndex(request, signal, now, downloadArtwork)).rejects.toThrow('artwork unavailable');
+});
+
+it('waits for the longest Retry-After even when the other file fails first', async ({ onTestFinished }) => {
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+  onTestFinished(() => clock.mockRestore());
+  for (const status of [429, 500]) {
+    const request = async url => url.includes('/summary/')
+      ? new Response(null, { status, headers: { 'Retry-After': '120' } })
+      : new Response(null, { status: 429, headers: { 'Retry-After': '600' } });
+    await expect(downloadIndex(request, undefined, now)).rejects.toMatchObject({ retryAt: now + 600000 });
+  }
+});

@@ -17,7 +17,7 @@ async function readSummary(get, now) {
   return { asOf: null, summary: await rows(await get('summary/latest.jsonl')) };
 }
 
-export async function downloadIndex(request, signal, now = Date.now()) {
+export async function downloadIndex(request, signal, now = Date.now(), downloadArtwork) {
   const get = async path => {
     if (signal?.aborted) throw new Error('Sync cancelled');
     // Fetch supplies the cached body after a 304. A bare 304 has no usable body.
@@ -33,11 +33,19 @@ export async function downloadIndex(request, signal, now = Date.now()) {
     }
     return response;
   };
-  const [{ asOf, summary }, settings] = await Promise.all([
+  const files = await Promise.allSettled([
     readSummary(get, now),
     get('account-owner-settings.jsonl').then(rows),
+    downloadArtwork?.(request, signal),
   ]);
+  // The whole batch retries together, so respect every file's Retry-After.
+  const failures = files.filter(file => file.status === 'rejected');
+  if (failures.length) {
+    failures.sort((a, b) => (b.reason?.retryAt ?? 0) - (a.reason?.retryAt ?? 0));
+    throw failures[0].reason;
+  }
+  const [{ asOf, summary }, settings, artwork] = files.map(file => file.value);
   // latest has no publication date. Today is only an upper bound for validation.
-  const index = buildIndex({ asOf: asOf ?? taiwanDate(now), summary, settings });
+  const index = buildIndex({ asOf: asOf ?? taiwanDate(now), summary, settings, artwork });
   return { ...index, asOf };
 }

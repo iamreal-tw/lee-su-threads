@@ -53,15 +53,19 @@ export function watchFeed({ read, render, status }) {
   }
   function invalidate() {
     revision++;
+    synced = undefined;
     clearTimeout(timer);
     clearTimeout(retry);
     retry = undefined;
     for (const entry of tracked.values()) remove(entry);
     schedule();
   }
+  function outdated(result) {
+    return today !== taiwanDate() || !isFresh(synced) || (result && result.synced !== synced);
+  }
   function refresh() {
     if (disposed) return;
-    if (today !== taiwanDate() || !isFresh(synced)) invalidate();
+    if (outdated()) invalidate();
   }
   function plan(result) {
     status(result);
@@ -81,6 +85,12 @@ export function watchFeed({ read, render, status }) {
     const response = await read(names, false).catch(() => null);
     if (disposed || current !== revision) return;
     const result = isFresh(response?.synced) ? response : null;
+    // A suspended tab may receive a new batch before its old timer fires.
+    // Re-read every visible row before adopting a different snapshot.
+    if (synced !== undefined && outdated(result)) {
+      invalidate();
+      return;
+    }
     plan(result);
     const rows = new Map(result?.rows.map(row => [row.name, row]));
     for (const { time, name, entry } of entries) {
@@ -89,8 +99,12 @@ export function watchFeed({ read, render, status }) {
           !time.isConnected || authorOf(time) !== name || entry.badge) continue;
       entry.badge = render(row, async name => {
         const detail = await read([name], true);
-        return current === revision && isFresh(result.synced) && detail?.synced === result.synced
-          ? detail : null;
+        if (disposed || current !== revision) return null;
+        if (outdated(detail)) {
+          invalidate();
+          return null;
+        }
+        return detail;
       });
       anchor(time).after(entry.badge.host);
     }

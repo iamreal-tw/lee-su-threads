@@ -78,7 +78,7 @@ export function createSync({ storage, database, download, notify }) {
     void run(version, active);
   }
 
-  function check() {
+  function refreshIfDue() {
     return enqueue(async () => {
       const current = await restore();
       const expired = current.state === 'ready' && !isFresh(current.synced);
@@ -93,14 +93,14 @@ export function createSync({ storage, database, download, notify }) {
   return {
     // A worker can wake for unrelated location queries. Don't sync until use.
     initialize: () => enqueue(restore),
-    status: check,
+    status: refreshIfDue,
     async read(names, details, version) {
-      const before = await check();
+      const before = await refreshIfDue();
       if (before.state !== 'ready' || before.version !== version) return null;
       const rows = await database.read(names, details).catch(() => null);
       // A new status object invalidates all in-flight reads, even if the
       // switch version stayed the same through a daily replacement.
-      if (!rows || await check() !== before) return null;
+      if (!rows || await refreshIfDue() !== before) return null;
       return { version, asOf: before.asOf, synced: before.synced, rows };
     },
     setEnabled: enabled => enqueue(async () => {
