@@ -8,8 +8,15 @@ const { runtime, storage } = browserAPI;
 const t = (key, value) => browserAPI.i18n.getMessage('sync_' + key, value);
 
 document.addEventListener('DOMContentLoaded', () => {
+  const details = document.createElement('a');
+  const section = browserAPI.i18n.getUILanguage().startsWith('zh')
+    ? '選用的島民證明同步僅測試版' : 'optional-island-proof-sync-test-build-only';
+  details.href = 'https://github.com/iamreal-tw/lee-su-threads/blob/main/PRIVACY.md#' + section;
+  details.textContent = t('details');
+  details.target = '_blank';
+  details.rel = 'noopener noreferrer';
   const { toggle, output } = addProofSettings(browserAPI, t, enabled =>
-    refresh({ type: 'IAMREAL_SET', enabled }));
+    refresh({ type: 'IAMREAL_SET', enabled }), details);
 
   let revision = 0;
   let timer;

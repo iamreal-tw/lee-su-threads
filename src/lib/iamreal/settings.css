@@ -51,6 +51,7 @@
 #iamrealNotice::backdrop { background: #0008; }
 #iamrealNotice h2 { font-size: 16px; margin-bottom: 8px; }
 #iamrealNotice footer { display: flex; gap: 8px; justify-content: end; margin-top: 14px; }
+#iamrealNotice a { align-self: center; margin-inline-end: auto; color: inherit; }
 #iamrealNotice button {
   padding: 8px 16px;
   border: 0;

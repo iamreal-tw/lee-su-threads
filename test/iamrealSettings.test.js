@@ -27,13 +27,21 @@ it('disposes both tab views and ignores a late initial read', async () => {
   expect(dismiss).toHaveBeenCalledTimes(2);
 });
 
-it('discloses both file domains and separates both dates in all five languages', () => {
+it('keeps the first-use summary short and links to the detailed disclosures in all five languages', () => {
   expect(Object.keys(messages).sort()).toEqual(['en', 'ja', 'ko', 'zh_CN', 'zh_TW']);
+  const policy = readFileSync('PRIVACY.md', 'utf8');
+  const sections = policy.split('### ').filter(text => /^(Optional Island Proof sync|選用的島民證明同步)/.test(text));
+  expect(sections).toHaveLength(2);
+  for (const section of sections) {
+    expect(section).toContain('test-data.iamreal.tw');
+    expect(section).toContain('test.iamreal.tw');
+    expect(section).toContain('IP');
+  }
   for (const strings of Object.values(messages)) {
     expect(Object.keys(strings).sort()).toEqual(Object.keys(messages.zh_TW).sort());
-    expect(strings.notice).toContain('test-data.iamreal.tw');
-    expect(strings.notice).toContain('test.iamreal.tw');
-    expect(strings.notice).toContain('IP');
+    expect(strings.notice.match(/[。.!?]/g)).toHaveLength(3);
+    expect(strings.notice).not.toMatch(/iamreal\.tw|\bIP\b/);
+    expect(strings.details).toBeTruthy();
     expect(strings.date).toContain('$1');
     expect(strings.synced).toContain('$1');
   }
@@ -96,7 +104,7 @@ it('refreshes open settings on expiry and automatically retries while showing th
     .mockResolvedValueOnce({ enabled: true, state: 'error' })
     .mockResolvedValueOnce({ enabled: true, state: 'ready', synced: Date.now() + 86460000, asOf: '2026-12-18' });
   vi.stubGlobal('browser', {
-    i18n: { getMessage: (key, value) => key + (value ?? '') },
+    i18n: { getUILanguage: () => 'zh-TW', getMessage: (key, value) => key + (value ?? '') },
     runtime: { sendMessage, onMessage: { addListener() {} } },
     storage: { local: { get: async () => ({ iamreal: { enabled: true } }) }, onChanged: { addListener() {} } },
   });

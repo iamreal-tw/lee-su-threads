@@ -7,7 +7,7 @@ export function shortDate(timestamp) {
   return [date.getMonth() + 1, date.getDate()].map(n => String(n).padStart(2, '0')).join('-');
 }
 
-function askBeforeEnabling(t, cancelText) {
+function askBeforeEnabling(t, cancelText, details) {
   const dialog = element('dialog');
   dialog.id = 'iamrealNotice';
   const heading = element('h2', t('toggle'));
@@ -18,6 +18,8 @@ function askBeforeEnabling(t, cancelText) {
   cancel.id = 'iamrealCancel';
   const confirm = element('button', t('enable'));
   confirm.id = 'iamrealConfirm';
+  if (details) actions.append(details);
+  cancel.autofocus = true;
   actions.append(cancel, confirm);
   dialog.append(heading, element('p', t('notice')), actions);
   document.body.append(dialog);
@@ -34,7 +36,7 @@ function askBeforeEnabling(t, cancelText) {
   });
 }
 
-export function bindProofToggle({ storage, i18n }, t, toggle, output, setEnabled) {
+export function bindProofToggle({ storage, i18n }, t, toggle, output, setEnabled, details) {
   document.head.append(element('style', style));
   toggle.addEventListener('change', async () => {
     const enabled = toggle.checked;
@@ -44,7 +46,7 @@ export function bindProofToggle({ storage, i18n }, t, toggle, output, setEnabled
         toggle.checked = false;
         const { iamrealConfirmed } = await storage.local.get('iamrealConfirmed');
         if (!iamrealConfirmed) {
-          if (!await askBeforeEnabling(t, i18n.getMessage('cancel'))) return;
+          if (!await askBeforeEnabling(t, i18n.getMessage('cancel'), details)) return;
           await storage.local.set({ iamrealConfirmed: true });
         }
       }
@@ -58,7 +60,7 @@ export function bindProofToggle({ storage, i18n }, t, toggle, output, setEnabled
   });
 }
 
-export function addProofSettings({ storage, i18n }, t, setEnabled) {
+export function addProofSettings({ storage, i18n }, t, setEnabled, details) {
   const grid = document.querySelector('.stats');
   grid.classList.add('proof-settings');
   const template = grid.querySelector('#autoQueryToggle').closest('.stat-card');
@@ -83,7 +85,7 @@ export function addProofSettings({ storage, i18n }, t, setEnabled) {
   toggle.setAttribute('aria-describedby', output.id);
   toggle.closest('.stat-card').append(output);
 
-  bindProofToggle({ storage, i18n }, t, toggle, output, setEnabled);
+  bindProofToggle({ storage, i18n }, t, toggle, output, setEnabled, details);
 
   const markers = {
     iamrealMarkChanges: addToggle('iamrealMarkChanges', 'markChanges'),
