@@ -1,0 +1,51 @@
+:host {
+  all: initial;
+  display: inline-flex;
+  max-width: 100%;
+  vertical-align: middle;
+  font: 13px/1.45 system-ui, sans-serif;
+  color-scheme: light dark;
+  --paper: #fff;
+  --ink: #191919;
+  --muted: #626262;
+  --line: #e1e1e1;
+  --link: #096b98;
+  --age: #9a5900;
+  --change: #346766;
+}
+@media (prefers-color-scheme: dark) {
+  :host {
+    --paper: #1c1c1e; --ink: #eee; --muted: #bbb; --line: #444;
+    --link: #83cafe; --age: #ffc36d; --change: #96d4cd;
+  }
+}
+button { border: 0; padding: 0; background: none; cursor: pointer; color: var(--muted); font: inherit; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+.badge { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px 5px; border-radius: 5px; min-height: 22px; }
+.badge[aria-expanded=true] { outline: 2px solid #94b4ae; outline-offset: 2px; }
+.badge span { white-space: nowrap; }
+img { display: block; width: 32px; aspect-ratio: 360/227; border-radius: 4px; }
+.late { color: var(--age); }
+.switches { color: var(--change); font-size: 12px; font-weight: 550; }
+aside {
+  box-sizing: border-box; position: fixed; z-index: 2147483647; overflow: auto;
+  width: min(378px, 100vw - 16px); max-height: 75vh; overscroll-behavior: contain;
+  background: var(--paper); color: var(--ink); border-radius: 17px;
+  box-shadow: 0 6px 32px #0002; border: 1px solid var(--line); overflow-wrap: anywhere;
+}
+header, .hero, .span { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+header { padding: 10px 16px; font-size: 14px; font-weight: 650; position: sticky; top: 0; background: var(--paper); }
+header button { font-size: 20px; min-width: 24px; }
+section { padding: 14px 16px; border-top: 1px solid var(--line); }
+.hero { justify-content: start; gap: 12px; color: var(--muted); }
+figure { margin: 0; text-align: center; font-size: 11px; flex: none; max-width: 100px; }
+figure img { width: clamp(70px, 24vw, 98px); border-radius: 7px; margin-bottom: 3px; }
+strong { color: var(--ink); font-size: 14px; }
+a { text-decoration: none; color: var(--link); }
+a:hover { text-decoration: underline; }
+.hero a { font: 600 14px ui-monospace, monospace; }
+h3 { font-size: 13px; margin: 12px 0 4px; }
+.span { color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; font-size: 12px; }
+.span a { font-size: 13px; }
+footer, p { font-size: 12px; color: var(--muted); padding: 11px 16px; margin: 0; border-top: 1px solid var(--line); }
+@media (pointer:coarse) { .badge { min-height: 28px; } }

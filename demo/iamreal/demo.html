@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>島民證明 · Lee-Su-Threads</title>
+  <style>
+    :root { color-scheme:light dark; --bg:#f7f7f7; --paper:white; --ink:#151515; --muted:#707070; --line:#dedede; }
+    @media(prefers-color-scheme:dark) { :root { --bg:#101010; --paper:#181818; --ink:#eee; --muted:#aaa; --line:#373737; } }
+    body { font:15px/1.5 system-ui,sans-serif; color:var(--ink); background:var(--bg); margin:28px auto; width:min(640px,100%); }
+    header,footer { padding:0 16px; font-size:13px; color:var(--muted); }
+    h1 { color:var(--ink); font-size:19px; margin:0 0 8px; }
+    label { color:var(--ink); font-weight:600; }
+    select { margin:0 8px 8px 0; padding:5px; font:inherit; max-width:100%; }
+    output { display:block; margin:6px 0; }
+    main { border:1px solid var(--line); border-radius:18px; margin:16px 0; background:var(--paper); }
+    article { display:flex; gap:12px; padding:18px 22px; }
+    article+article { border-top:1px solid var(--line); }
+    article.reply { margin-left:44px; padding-top:0; border-top:none; }
+    .avatar { flex:none; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; color:#fff; font-weight:650; }
+    .by { color:var(--muted); display:flex; align-items:center; flex-wrap:wrap; gap:3px 6px; }
+    a { color:inherit; }
+    .by a { font-weight:650; color:var(--ink); text-decoration:none; }
+    .by a:hover { text-decoration:underline; }
+    article p { margin:4px 0; }
+    @media(max-width:480px) { article { padding:15px 12px; gap:8px; } .avatar { width:30px; height:30px; } article.reply { margin-left:25px; } }
+  </style>
+  <script defer src="demo.js"></script>
+</head>
+<body>
+  <header>
+    <h1>島民證明 · 模擬討論串</h1>
+    <label><input type="checkbox" id="enabled"> 顯示島民證明</label>
+    <p>以下皆為模擬資料。點明細中的編號或帳號會另開真實網站，可能查無資料或連到無關的帳號。</p>
+    <label for="scenario">@weekend.walks</label>
+    <select id="scenario">
+      <option value="all">顯示全部</option>
+      <option value="only">只顯示較舊的龜山島</option>
+      <option value="inactive">指定的龜山島已停用</option>
+      <option value="none">全部停止顯示</option>
+      <option value="withdrawn">藍鵲縮圖已撤下</option>
+    </select>
+    <output aria-live="polite"></output>
+  </header>
+  <main></main>
+  <footer>滑入小卡、用 Tab 聚焦或輕點可查看紀錄。按 Esc 關閉。<br>
+    卡面縮圖由島民證明提供，採用 <a href="faces/LICENSE" target="_blank" rel="noopener noreferrer">Apache License 2.0</a>。
+  </footer>
+</body>
+</html>
