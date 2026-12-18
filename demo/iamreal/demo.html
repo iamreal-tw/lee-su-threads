@@ -17,14 +17,15 @@
     main { border:1px solid var(--line); border-radius:18px; margin:16px 0; background:var(--paper); }
     article { display:flex; gap:12px; padding:18px 22px; }
     article+article { border-top:1px solid var(--line); }
-    article.reply { margin-left:44px; padding-top:0; border-top:none; }
+    article.reply { padding:12px 0 0; border-top:none; }
+    .repost { margin:16px 22px 0; font-size:13px; color:var(--muted); }
     .avatar { flex:none; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; color:#fff; font-weight:650; }
     .by { color:var(--muted); display:flex; align-items:center; flex-wrap:wrap; gap:3px 6px; }
     a { color:inherit; }
     .by a { font-weight:650; color:var(--ink); text-decoration:none; }
     .by a:hover { text-decoration:underline; }
     article p { margin:4px 0; }
-    @media(max-width:480px) { article { padding:15px 12px; gap:8px; } .avatar { width:30px; height:30px; } article.reply { margin-left:25px; } }
+    @media(max-width:480px) { article { padding:15px 12px; gap:8px; } .avatar { width:30px; height:30px; } }
   </style>
   <script defer src="demo.js"></script>
 </head>
@@ -36,15 +37,17 @@
     <label for="scenario">@weekend.walks</label>
     <select id="scenario">
       <option value="all">顯示全部</option>
-      <option value="only">只顯示較舊的龜山島</option>
-      <option value="inactive">指定的龜山島已停用</option>
+      <option value="only">只顯示較早簽署的那張（龜山島）</option>
+      <option value="inactive">指定的證明（龜山島）已停用</option>
+      <option value="reassigned">指定的證明（龜山島）已改填其他帳號</option>
+      <option value="collision">兩張證明同日簽署，島民編號開頭相同</option>
       <option value="none">全部停止顯示</option>
       <option value="withdrawn">藍鵲縮圖已撤下</option>
     </select>
     <output aria-live="polite"></output>
   </header>
   <main></main>
-  <footer>滑入小卡、用 Tab 聚焦或輕點可查看紀錄。按 Esc 關閉。<br>
+  <footer>將滑鼠移到小卡上、按 Tab 選取小卡，或輕點小卡，即可查看紀錄。按 Esc 關閉。<br>
     卡面縮圖由島民證明提供，採用 <a href="faces/LICENSE" target="_blank" rel="noopener noreferrer">Apache License 2.0</a>。
   </footer>
 </body>

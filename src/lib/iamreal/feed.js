@@ -9,20 +9,22 @@ export function authorOf(time) {
   const permalink = path.match(/^\/@([\w.]+)\/post\//)?.[1]?.toLowerCase();
   // Only trust a unique profile in the nearest author row. Do not borrow a
   // reposter, a quoted author or a mention from elsewhere in the thread.
-  for (let row = time.parentElement; row && post.contains(row); row = row.parentElement) {
+  const start = permalink ? time.parentElement : anchor(time).parentElement;
+  for (let row = start; row && post.contains(row); row = row.parentElement) {
     if (row === post && !permalink) break;
     const names = new Set();
     for (const a of row.querySelectorAll('a[href^="/@"]')) {
       const name = username(a.getAttribute('href').match(/^\/@([\w.]+)(?:[?#]|$)/)?.[1]);
       if (!name || findPostContainer(a) !== post) continue;
-      if (!permalink && !(a.compareDocumentPosition(time) & 4)) continue; // Must precede the time.
+      if (!permalink && (a.parentElement !== row || a.textContent.trim().startsWith('@') ||
+          !(a.compareDocumentPosition(time) & a.DOCUMENT_POSITION_FOLLOWING))) continue;
       names.add(name);
     }
     if (names.size) {
       const [name] = names;
       return names.size === 1 && (!permalink || permalink === name) ? name : null;
     }
-    if (row === post) break;
+    if (!permalink || row === post) break;
   }
   return null;
 }
