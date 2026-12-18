@@ -11,13 +11,18 @@ function link(text, href) {
   return node;
 }
 
-function picture(image, fallback) {
-  if (!image) return element('span', fallback);
+function picture(image, fallback, withCredit = false) {
+  const face = element(withCredit ? 'figure' : 'span', fallback);
+  // The filtered index omits the allowed flag. Never load a remote image.
+  if (image?.allowed === false || !image?.credit?.trim() ||
+      !image.src?.startsWith('data:image/png;base64,')) return face;
   const img = element('img');
   img.alt = image.title;
-  img.addEventListener('error', () => img.replaceWith(element('span', fallback)), { once: true });
+  img.addEventListener('error', () => { face.textContent = fallback; }, { once: true });
+  face.replaceChildren(img);
+  if (withCredit) face.append(element('figcaption', image.credit));
   img.src = image.src;
-  return img;
+  return face;
 }
 
 const date = iso => iso.replaceAll('-', '/');
@@ -25,9 +30,7 @@ const date = iso => iso.replaceAll('-', '/');
 function section(card, t, origin) {
   const body = element('section');
   const hero = element('div', '', 'hero');
-  const face = element('figure');
-  face.append(picture(card.image, t('name')));
-  if (card.image) face.append(element('figcaption', card.image.credit));
+  const face = picture(card.image, t('name'), true);
   const info = element('div');
   const number = link(card.number, origin + '/p/' + card.number);
   const days = daysSince(card.last);

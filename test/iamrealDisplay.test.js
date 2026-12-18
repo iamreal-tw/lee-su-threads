@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
+import { messages } from '../src/iamreal-sync/displayMessages.js';
 import { listenForReads } from '../src/iamreal-sync/reads.js';
 
 afterEach(() => {
@@ -46,7 +47,9 @@ it('batches only visible test authors, reads details on demand and drops stale v
     onMessage: { addListener: fn => { changed = fn; }, removeListener: vi.fn() },
     sendMessage: vi.fn().mockResolvedValue(null),
   };
-  const api = { runtime, storage, i18n: { getMessage: (key, value) => key + value } };
+  const api = { runtime, storage, i18n: {
+    getMessage: (key, value) => messages.zh_TW[key.slice('sync_'.length)].replace('$1', value),
+  } };
   const update = () => changed({ type: 'IAMREAL_CHANGED' }, { id: 'test' });
   const disable = () => setting({ iamreal: { newValue: { enabled: false } } }, 'local');
   vi.stubGlobal('IntersectionObserver', class {
@@ -60,6 +63,7 @@ it('batches only visible test authors, reads details on demand and drops stale v
     const post = document.createElement('article');
     const profile = document.createElement('a');
     profile.href = '/@' + name;
+    profile.textContent = name;
     const permalink = document.createElement('a');
     permalink.href = profile.getAttribute('href') + '/post/abc';
     const time = document.createElement('time');
@@ -86,7 +90,7 @@ it('batches only visible test authors, reads details on demand and drops stale v
     await vi.waitFor(() => expect(badges()).toBe(2));
     expect(runtime.sendMessage).toHaveBeenCalledTimes(2);
     const root = shadow.mock.results[0].value;
-    expect(root.querySelector('button').textContent).toContain('sync_proof_short2sync_proof_more1');
+    expect(root.querySelector('button').textContent).toContain('[改填2次]＋1 張');
     expect(root.host.shadowRoot).toBeNull();
     root.host.dispatchEvent(new Event('pointerenter'));
     root.host.dispatchEvent(new Event('focusin'));
@@ -108,10 +112,10 @@ it('batches only visible test authors, reads details on demand and drops stale v
       expect(link.target).toBe('_blank');
       expect(link.referrerPolicy).toBe('no-referrer');
     }
-    expect(root.querySelector('aside').textContent).toContain('proof_unknown');
-    expect(root.querySelector('aside').textContent).toContain('proof_hidden');
-    expect(root.querySelector('footer').textContent).toContain('proof_unknownDate');
-    posts[0].firstChild.href = '/@outsider';
+    expect(root.querySelector('aside').textContent).toContain('未提供改填次數');
+    expect(root.querySelector('aside').textContent).toContain('〔已隱去的帳號〕');
+    expect(root.querySelector('footer').textContent).toContain('資料發布日：不明');
+    posts[0].firstChild.firstChild.data = 'bob'; // React has not updated either href yet.
     await vi.waitFor(() => expect(badges()).toBe(1));
     expect(root.querySelector('aside')).toBeNull();
     let finish;
@@ -134,4 +138,30 @@ it('batches only visible test authors, reads details on demand and drops stale v
   }
   expect(runtime.onMessage.removeListener).toHaveBeenCalledWith(changed);
   expect(badges()).toBe(0);
+});
+
+it('shows local artwork with its credit and falls back to text for unavailable or disallowed images', async () => {
+  const { createBadge } = await import('../src/lib/iamreal/card.js');
+  const shadows = vi.spyOn(Element.prototype, 'attachShadow');
+  const image = { src: 'data:image/png;base64,AA==', title: 'Coast', credit: 'Artist', allowed: true };
+  const items = [image, { ...image, allowed: false }, undefined, { ...image, src: 'https://example.org/image' }]
+    .map((image, i) => ({ image, last: '2026-01-02', number: '7K2Q9FM4X' + i, history: [] }));
+  const row = { name: 'alice', count: 4, items };
+  const badge = createBadge(row, async () => ({ rows: [row], asOf: '2026-01-03' }),
+    key => key, 'https://test.iamreal.tw');
+  document.body.append(badge.host);
+  try {
+    const root = shadows.mock.results[0].value;
+    expect(root.querySelector('button img').src).toBe(image.src);
+    root.querySelector('button').click();
+    await vi.waitFor(() => expect(root.querySelectorAll('figure')).toHaveLength(4));
+    expect([...root.querySelectorAll('figure')].map(node => node.textContent)).toEqual(['Artist', 'name', 'name', 'name']);
+    expect(root.querySelectorAll('figure img')).toHaveLength(1);
+    expect(root.querySelector('figure img').alt).toBe('Coast');
+    expect(root.querySelector('.hero a').href).toBe('https://test.iamreal.tw/p/7K2Q9FM4X0');
+    root.querySelector('figure img').dispatchEvent(new Event('error'));
+    expect(root.querySelector('figure').textContent).toBe('name');
+  } finally {
+    badge.dismiss();
+  }
 });

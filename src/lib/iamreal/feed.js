@@ -3,11 +3,10 @@ import { username, taiwanDate, DAY } from './index.js';
 
 export const MAX_AUTHORS_PER_READ = 50;
 
-export function authorOf(time) {
+export function authorOf(time, post = findPostContainer(time)) {
   const { pathname } = time.ownerDocument.location;
   if (/^\/activity(?:\/|$)|\/(?:followers|following|likes)\/?$/.test(pathname) ||
       time.closest('[role="dialog"], dialog, [hidden], [aria-hidden="true"]')) return null;
-  const post = findPostContainer(time);
   if (!post || isUserListContext(post)) return null;
   const path = time.closest('a')?.getAttribute('href') || '';
   const permalink = path.match(/^\/@([\w.]+)\/post\//)?.[1]?.toLowerCase();
@@ -21,9 +20,13 @@ export function authorOf(time) {
       const name = username(a.getAttribute('href').match(/^\/@([\w.]+)(?:[?#]|$)/)?.[1]);
       if (!name || findPostContainer(a) !== post) continue;
       // A mention can have its @ inside the link or immediately before it.
-      if (a.textContent.trim().startsWith('@') || a.previousSibling?.textContent?.trimEnd().endsWith('@')) continue;
+      const label = a.textContent.trim();
+      if (label.startsWith('@') || a.previousSibling?.textContent?.trimEnd().endsWith('@')) continue;
       if (!permalink && (a.parentElement !== row ||
           !(a.compareDocumentPosition(time) & a.DOCUMENT_POSITION_FOLLOWING))) continue;
+      // React can replace the visible handle before either link changes.
+      const displayed = username(label);
+      if (displayed && displayed !== name) return null;
       names.add(name);
     }
     if (names.size) {
@@ -112,8 +115,8 @@ export function watchFeed({ read, render, status, accounts }) {
       }
       const entry = tracked.get(time);
       if (!entry.visible) continue;
-      const name = authorOf(time);
-      const post = name && findPostContainer(time);
+      const post = findPostContainer(time);
+      const name = authorOf(time, post);
       if (!name || (accounts && !accounts.has(name)) || posts.has(post)) {
         if (entry.name) remove(entry);
         continue;

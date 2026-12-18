@@ -1,3 +1,4 @@
+// Requires the sync.read and IAMREAL_CHANGED implementation from #5.
 // IAMREAL_TEST_ACCOUNTS=alice,bob npm run build:iamreal-sync
 // CHROMIUM=/path/to/chromium node scripts/check-iamreal-display.js
 import assert from 'node:assert/strict';
