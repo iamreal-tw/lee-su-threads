@@ -68,6 +68,8 @@ try {
   const popup = await open(new URL('popup.html', target.url).href);
   await popup.wait('document.querySelector("#iamrealToggle")?.disabled === false');
   await popup.evaluate('iamrealToggle.click()');
+  await popup.wait('document.querySelector("#iamrealNotice[open]")');
+  await popup.evaluate('iamrealConfirm.click()');
   const page = await open(url);
   await worker.wait('reads.length > 0 && !!finish');
   const count = 'document.querySelectorAll(".iamreal-badge").length';

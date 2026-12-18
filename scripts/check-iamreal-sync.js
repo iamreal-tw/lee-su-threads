@@ -78,7 +78,7 @@ try {
     await page.evaluate(`
       const browserAPI = typeof browser !== 'undefined' ? browser : chrome;
       const t = key => browserAPI.i18n.getMessage('sync_' + key);
-      const state = key => iamrealStatus.textContent.startsWith(t(key));
+      const state = key => key === 'ready' ? iamrealStatus.title.includes(' · ') : iamrealStatus.textContent === t(key);
     `);
     return page;
   }
@@ -87,12 +87,24 @@ try {
   const both = expression => Promise.all([a.wait(expression), b.wait(expression)]);
   await both('!iamrealToggle.checked && state("off")');
   assert.equal(await worker.evaluate('calls.length'), 0);
+  await both('iamrealMarkChanges.checked && iamrealMarkAge.checked');
+  await a.evaluate('iamrealMarkChanges.click()');
+  await both('!iamrealMarkChanges.checked && iamrealMarkAge.checked');
+  await a.command('Page.bringToFront');
   await a.wait('autoQueryToggle.checked');
   await a.evaluate('autoQueryToggle.click(); iamrealToggle.click()');
+  await a.wait('document.querySelector("#iamrealNotice[open]")');
+  assert.equal(await worker.evaluate('calls.length'), 0);
+  await a.evaluate('iamrealCancel.click()');
+  await a.wait('!iamrealToggle.disabled && !document.querySelector("#iamrealNotice")');
+  await both('!iamrealToggle.checked && state("off")');
+  await a.evaluate('iamrealToggle.click()');
+  await a.wait('document.querySelector("#iamrealNotice[open]")');
+  await a.evaluate('iamrealConfirm.click()');
   await both('iamrealToggle.checked && state("waiting")');
   assert.equal(await worker.evaluate('calls.length'), 2);
   await worker.evaluate('pending.shift()()');
-  await both('state("ready") && iamrealStatus.textContent.split("\\n").length === 3');
+  await both('state("ready") && !iamrealStatus.textContent.includes("\\n")');
   await a.evaluate(`
     const database = new Promise(resolve => {
       const request = indexedDB.open('iamreal-sync-test');
@@ -153,7 +165,7 @@ try {
   assert.equal(await worker.evaluate('calls.length'), 8);
   await worker.evaluate('self.fetch = async () => new Response("", { status: 500 }); void 0');
   await a.evaluate('iamrealToggle.click()');
-  await both('state("error")');
+  await both('state("error") && !iamrealMarkChanges.checked && iamrealMarkAge.checked');
   await disable();
   assert.ok(browser.requests.every(request => fixtures.has(request.url)));
   console.log('PASS purge after success and during sync, late response ignored, failure status, no external requests');

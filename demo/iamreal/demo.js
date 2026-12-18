@@ -1,3 +1,4 @@
+import { markerKeys, watchSettings } from '../../src/lib/iamreal/watchSetting.js';
 import { element } from '../../src/lib/iamreal/dom.js';
 import { createBadge } from '../../src/lib/iamreal/card.js';
 import { watchFeed } from '../../src/lib/iamreal/feed.js';
@@ -52,19 +53,17 @@ for (const [name, location, copy, color, reply] of posts) {
 const enabled = document.querySelector('#enabled');
 const scenario = document.querySelector('#scenario');
 const output = document.querySelector('output');
-let stop;
-function apply(config) {
-  stop?.();
+function apply({ iamrealDemo: config, ...markers }) {
   enabled.checked = !!config?.enabled;
   scenario.value = config?.scenario || 'all';
   scenario.disabled = !enabled.checked;
   output.textContent = statusText(config);
   if (!enabled.checked) return;
-  stop = watchFeed({
+  return watchFeed({
     read: (names, details) => browserAPI.runtime.sendMessage({
       type: 'IAMREAL_READ', names, details, version: config.version,
     }),
-    render: (row, load) => createBadge(row, load, t),
+    render: (row, load) => createBadge(row, load, t, undefined, markers),
     status: result => {
       const status = { version: config.version, synced: result?.synced, asOf: result?.asOf };
       output.textContent = statusText(config, status);
@@ -73,7 +72,4 @@ function apply(config) {
   });
 }
 enabled.onchange = scenario.onchange = () => save(enabled.checked, scenario.value);
-browserAPI.storage.onChanged.addListener((changes, area) => {
-  if (area === 'local' && changes.iamrealDemo) apply(changes.iamrealDemo.newValue);
-});
-browserAPI.storage.local.get('iamrealDemo').then(({ iamrealDemo }) => apply(iamrealDemo));
+watchSettings(browserAPI.storage, ['iamrealDemo', ...markerKeys], apply);

@@ -50,7 +50,7 @@ function section(card, t, origin) {
 }
 
 // Keep keyboard navigation within the same shadow tree as the trigger.
-export function createBadge(row, loadDetails, t, origin = 'https://iamreal.tw') {
+export function createBadge(row, loadDetails, t, origin = 'https://iamreal.tw', markers = {}) {
   const host = element('span', '', 'iamreal-badge');
   const root = host.attachShadow({ mode: 'closed' });
   const button = element('button', '', 'badge');
@@ -60,8 +60,8 @@ export function createBadge(row, loadDetails, t, origin = 'https://iamreal.tw') 
   const first = row.items[0];
   button.append(picture(first.image, t('name')));
   const days = daysSince(first.last);
-  if (days > 90) button.append(element('span', t('age', days), 'late'));
-  if (first.switches > 0) button.append(element('span', t('short', first.switches), 'switches'));
+  if (markers.iamrealMarkAge !== false && days > 90) button.append(element('span', t('age', days), 'late'));
+  if (markers.iamrealMarkChanges !== false && first.switches > 0) button.append(element('span', t('short', first.switches), 'switches'));
   if (row.count > 1) button.append(element('span', t('more', row.count - 1)));
   root.append(element('style', style), button);
 

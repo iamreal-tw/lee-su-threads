@@ -37,12 +37,14 @@ try {
   const { url } = await browser.target('/background.js');
   const { targetId } = await browser.send('Target.createTarget', { url: new URL('popup.html', url).href });
   const popup = await browser.attach(targetId);
-  await popup.wait('document.querySelector("#iamrealToggle") !== null');
+  await popup.wait('document.querySelector("#iamrealToggle")?.disabled === false');
   assert.equal(await popup.evaluate('iamrealToggle.checked'), false);
   await popup.wait('autoQueryToggle.checked');
   await popup.evaluate('autoQueryToggle.click()');
   await popup.wait('!autoQueryToggle.checked');
   await popup.evaluate('iamrealToggle.click()');
+  await popup.wait('document.querySelector("#iamrealNotice[open]")');
+  await popup.evaluate('iamrealConfirm.click()');
   await popup.wait('iamrealToggle.checked && !autoQueryToggle.checked');
   await popup.wait(`(async () => {
     const browserAPI = typeof browser !== 'undefined' ? browser : chrome;
@@ -53,7 +55,7 @@ try {
   const { evaluate, wait, command } = await browser.attach((await browser.target('/demo.html')).targetId);
   await wait('document.querySelectorAll(".iamreal-badge").length === 8');
   // Extension pages can inspect closed shadow trees without opening them to websites.
-  await evaluate(`
+  const helpers = `
     const browserAPI = typeof browser !== 'undefined' ? browser : chrome;
     const by = name => document.querySelector('.by > a[href="/@' + name + '"]')?.parentElement;
     const root = name => {
@@ -68,7 +70,8 @@ try {
       const { left, top, width, height } = el.getBoundingClientRect();
       return { x: left + width / 2, y: top + height / 2 };
     };
-  `);
+  `;
+  await evaluate(helpers);
   async function hover(selector) {
     const point = await evaluate('center(' + selector + ')');
     await command('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
@@ -83,6 +86,23 @@ try {
     await wait(`badge('alice') && badge('alice') !== previousBadge`);
     await evaluate("previousBadge = badge('alice'); void 0");
   }
+  const secondTab = await browser.send('Target.createTarget', { url: new URL('demo.html', url).href });
+  const second = await browser.attach(secondTab.targetId);
+  await second.wait('document.querySelectorAll(".iamreal-badge").length === 8');
+  await second.evaluate(helpers);
+  async function bothTabs(expression) {
+    for (const page of [second, { command, wait }]) {
+      await page.command('Page.bringToFront');
+      await page.wait(expression);
+    }
+  }
+  await popup.evaluate('iamrealMarkAge.click()');
+  await bothTabs("badge(account)?.textContent === t('short', 2) + t('more', 1)");
+  await popup.evaluate('iamrealMarkChanges.click()');
+  await bothTabs("badge(account)?.textContent === t('more', 1) && !!badge(account).querySelector('img')");
+  await popup.evaluate('iamrealMarkAge.click(); iamrealMarkChanges.click()');
+  await bothTabs("badge(account)?.textContent === t('age', 104) + t('short', 2) + t('more', 1)");
+  await browser.send('Target.closeTarget', { targetId: secondTab.targetId });
   await evaluate("let previousBadge = badge('alice')");
   assert.ok(await evaluate(`!document.querySelector('.repost .iamreal-badge') &&
     badge('island_notes').textContent === t('age', 104) &&

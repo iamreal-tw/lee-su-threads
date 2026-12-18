@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 import { watchSetting } from '../src/lib/iamreal/watchSetting.js';
 import { messages } from '../src/iamreal-sync/messages.js';
@@ -86,9 +87,9 @@ it('tears down a simulated feed and its open proof detail when the setting chang
 
 it('refreshes open settings on expiry and automatically retries while showing the failure', async ({ onTestFinished }) => {
   vi.useFakeTimers();
-  const stats = document.createElement('div');
-  stats.className = 'stats';
-  document.body.append(stats);
+  const html = readFileSync('src/popup.html', 'utf8');
+  const popup = new DOMParser().parseFromString(html, 'text/html');
+  document.body.append(popup.querySelector('.stats'));
   vi.doMock('../src/popup.js', () => ({}));
   const sendMessage = vi.fn()
     .mockResolvedValueOnce({ enabled: true, state: 'ready', synced: Date.now(), asOf: '2026-12-17' })
@@ -109,9 +110,13 @@ it('refreshes open settings on expiry and automatically retries while showing th
   document.dispatchEvent(new Event('DOMContentLoaded'));
   await vi.advanceTimersByTimeAsync(86399999);
   const output = document.querySelector('#iamrealStatus');
-  expect(output.textContent).toContain('2026-12-17');
+  const inputs = document.querySelectorAll('.stats > .stat-card .toggle-switch input');
+  expect(inputs).toHaveLength(9);
+  expect([...inputs].slice(-3).map(input => input.checked)).toEqual([true, true, true]);
+  expect(output.textContent).toMatch(/^sync_synced\d\d-\d\d$/);
+  expect(output.title).toContain('2026-12-17');
   await vi.advanceTimersByTimeAsync(1);
   expect(output.textContent).toBe('sync_error');
   await vi.advanceTimersByTimeAsync(60000);
-  expect(output.textContent).toContain('2026-12-18');
+  expect(output.title).toContain('2026-12-18');
 });

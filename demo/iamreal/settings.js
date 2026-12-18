@@ -12,5 +12,5 @@ export function statusText(config, status) {
   if (!config?.enabled) return t('off');
   if (!status || status.version !== config.version) return t('waiting');
   if (!status.synced) return t('error');
-  return t('asOf', status.asOf) + ' · ' + t('synced', new Date(status.synced).toLocaleString());
+  return t('asOf', status.asOf) + ' · ' + t('fullSync', new Date(status.synced).toLocaleString());
 }

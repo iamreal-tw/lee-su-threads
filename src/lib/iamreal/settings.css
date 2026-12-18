@@ -1,0 +1,62 @@
+/* The original grid caps six switches at 250px. Allow translated labels to wrap. */
+.stats.proof-settings {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-height: 480px;
+}
+.proof-settings .stat-card { padding: 10px 4px; }
+.proof-settings .stat-label, .proof-settings .stat-sublabel {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.proof-settings .stat-label { text-wrap: balance; }
+/* Align switches even when a translation wraps or a status is present. */
+@supports (grid-template-rows: subgrid) {
+  .stats.proof-settings { row-gap: 0; }
+  .proof-settings .stat-card {
+    display: grid;
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    justify-items: center;
+    margin-bottom: 10px;
+  }
+  .proof-settings .stat-label { align-self: center; }
+  .proof-settings > hr { margin-bottom: 13px; }
+}
+@media (max-width: 599px) {
+  .proof-settings .stat-label { font-size: 11px; letter-spacing: normal; }
+}
+.proof-settings input:focus-visible + .toggle-slider { outline: 2px solid var(--text-primary); }
+@media (min-width: 600px) {
+  body.scrolled .stats.proof-settings { max-height: 480px; }
+  .stats.proof-settings { position: relative !important; }
+  .proof-settings + .tabs { top: 0; }
+}
+.proof-settings > hr {
+  grid-column: 1 / -1;
+  border: 0;
+  border-top: 1px solid var(--bg-overlay-20);
+  margin-top: 3px;
+}
+#iamrealNotice {
+  margin: auto;
+  width: min(440px, 92vw);
+  max-height: 92vh;
+  padding: 18px;
+  color: var(--text-primary);
+  background: var(--bg-gradient-start);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  font: 13px/1.6 system-ui, sans-serif;
+}
+#iamrealNotice::backdrop { background: #0008; }
+#iamrealNotice h2 { font-size: 16px; margin-bottom: 8px; }
+#iamrealNotice footer { display: flex; gap: 8px; justify-content: end; margin-top: 14px; }
+#iamrealNotice button {
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--bg-overlay-10);
+  color: inherit;
+  cursor: pointer;
+}
+#iamrealNotice #iamrealConfirm { background: #6552bb; color: white; }

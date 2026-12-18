@@ -1,11 +1,11 @@
-import { watchSetting } from '../lib/iamreal/watchSetting.js';
+import { markerKeys, watchSettings } from '../lib/iamreal/watchSetting.js';
 import { watchFeed } from '../lib/iamreal/feed.js';
 import { createBadge } from '../lib/iamreal/card.js';
 
 export function watchThreads({ storage, runtime, i18n }, accounts) {
   if (!accounts.size) return;
   const t = (key, value) => i18n.getMessage('sync_proof_' + key, String(value ?? ''));
-  watchSetting(storage, config => {
+  watchSettings(storage, ['iamreal', ...markerKeys], ({ iamreal: config, ...markers }) => {
     if (!config?.enabled) return;
     let stop;
     function refresh() {
@@ -16,7 +16,7 @@ export function watchThreads({ storage, runtime, i18n }, accounts) {
         read: (names, details) => runtime.sendMessage({
           type: 'IAMREAL_READ', names, details, version: config.version,
         }),
-        render: (row, load) => createBadge(row, load, t, 'https://test.iamreal.tw'),
+        render: (row, load) => createBadge(row, load, t, 'https://test.iamreal.tw', markers),
       });
     }
     function changed(message, sender) {

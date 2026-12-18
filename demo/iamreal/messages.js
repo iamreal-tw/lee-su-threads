@@ -1,11 +1,14 @@
+import { settingsMessages } from '../../src/lib/iamreal/settingsMessages.js';
+
 // Merge only into demo packages. Keys used by the badge and popup use the
 // extension i18n API; the example conversation itself is in Traditional Chinese.
 export const messages = {
   zh_TW: {
+    ...settingsMessages.zh_TW, pending: '等待開啟範例', unavailable: '無法讀取資料',
     demoName: 'Lee-Su-Threads · 島民證明 Demo', off: '已關閉', waiting: '開啟範例頁後會建立本機索引。',
-    error: '無法讀取本機資料，外掛稍後會自動重試。', synced: '本機同步於 $1',
-    name: '島民證明', enabled: '顯示島民證明（模擬資料）', open: '開啟模擬討論串',
-    local: '只在模擬討論串顯示。資料保存在這台裝置上，關閉「顯示島民證明」時清除。', close: '關閉',
+    error: '無法讀取本機資料，外掛稍後會自動重試。', fullSync: '本機同步於 $1',
+    name: '島民證明', open: '開啟模擬討論串',
+    notice: '島民證明只在模擬討論串顯示。關閉「島民證明」時，擴充功能會清除本機的模擬資料，保留確認紀錄和兩項標示設定。', close: '關閉',
     number: '島民編號', age: '$1 天前過卡', short: '[改填$1次]', count: '這張證明上的帳號改填過 $1 次',
     unknown: '未提供改填次數', more: '＋$1 張', total: '共 $1 張，依上次用自然人憑證簽署的日期由近到遠排列。',
     history: '這張證明上曾填寫的 Threads 帳號', hidden: '〔已隱去的帳號〕', since: '$1 起',
@@ -13,10 +16,11 @@ export const messages = {
     disclaimer: '有人用一張自然人憑證，表示這個 Threads 帳號是台灣人。這不代表帳號屬於持卡人。',
   },
   zh_CN: {
+    ...settingsMessages.zh_CN, pending: '等待打开示例', unavailable: '无法读取数据',
     demoName: 'Lee-Su-Threads · 岛民证明 Demo', off: '已关闭', waiting: '打开示例页后会建立本机索引。',
-    error: '无法读取本地数据，稍后重试。', synced: '本机同步于 $1',
-    name: '岛民证明', enabled: '显示岛民证明（模拟数据）', open: '打开模拟讨论串',
-    local: '仅在示例页显示。数据保存在本机，关闭时清除。', close: '关闭',
+    error: '无法读取本地数据，稍后重试。', fullSync: '本机同步于 $1',
+    name: '岛民证明', open: '打开模拟讨论串',
+    notice: '岛民证明仅在示例页显示。关闭后，扩展程序会清除本机的模拟数据，保留确认记录和两项标记设置。', close: '关闭',
     number: '岛民编号', age: '$1 天前读卡', short: '[改填$1次]', count: '这张卡改填账号 $1 次',
     unknown: '未提供改填次数', more: '＋$1 张', total: '共 $1 张，按上次读卡时间从近到远排列。',
     history: '这张证明填写过的 Threads 账号', hidden: '〔账号已隐藏〕', since: '$1 起',
@@ -24,10 +28,11 @@ export const messages = {
     disclaimer: '有人用一张自然人凭证表示这个 Threads 账号是台湾人。这不代表账号属于持卡人。',
   },
   en: {
+    ...settingsMessages.en, pending: 'Open sample', unavailable: 'Data unavailable',
     demoName: 'Lee-Su-Threads · Iamreal Demo', off: 'Off', waiting: 'Open the demo to build the local index.',
-    error: 'Local data unavailable. Retrying shortly.', synced: 'Last sync $1',
-    name: 'Iamreal', enabled: 'Show Iamreal cards (demo)', open: 'Open sample thread',
-    local: 'Sample page only. Data stays on this device and is cleared when switched off.', close: 'Close',
+    error: 'Local data unavailable. Retrying shortly.', fullSync: 'Last sync $1',
+    name: 'Iamreal', open: 'Open sample thread',
+    notice: 'Proofs appear only in the sample thread. Turning them off clears local sample data and keeps your confirmation and both marker preferences.', close: 'Close',
     number: 'Proof ID', age: 'Card read $1 days ago', short: '[Changed ×$1]', count: 'Account changes on this card: $1',
     unknown: 'Change count unavailable', more: '+$1 more', total: '$1 proofs, most recent card read first.',
     history: 'Threads accounts listed on this proof', hidden: 'Account hidden', since: 'Since $1',
@@ -35,10 +40,11 @@ export const messages = {
     disclaimer: 'Someone used a Citizen Digital Certificate to say this Threads account is Taiwanese. This does not establish that the account belongs to the cardholder.',
   },
   ja: {
+    ...settingsMessages.ja, pending: 'サンプル待ち', unavailable: '読取失敗',
     demoName: 'Lee-Su-Threads · 島民証明 Demo', off: 'オフ', waiting: 'サンプルページを開くと端末内で索引を作成します。',
-    error: 'データを読み取れません。後で再試行します。', synced: '最終同期 $1',
-    name: '島民証明', enabled: '島民証明を表示（デモ）', open: 'サンプルのスレッドを開く',
-    local: 'サンプルページにのみ表示します。端末内のデータはオフにすると削除されます。', close: '閉じる',
+    error: 'データを読み取れません。後で再試行します。', fullSync: '最終同期 $1',
+    name: '島民証明', open: 'サンプルのスレッドを開く',
+    notice: 'サンプルページにのみ表示します。オフにすると端末内のサンプルデータは削除されますが、確認の記録と 2 つの表示設定は残ります。', close: '閉じる',
     number: '島民番号', age: '$1 日前に読取', short: '[変更$1回]', count: 'このカードのアカウント変更は $1 回',
     unknown: '変更回数は不明です', more: '＋$1 枚', total: '全 $1 枚。最終読取日が新しい順に表示します。',
     history: 'この証明に記載された Threads アカウント', hidden: '非表示', since: '$1 から',
@@ -46,10 +52,11 @@ export const messages = {
     disclaimer: '誰かが台湾の自然人憑證を使い、この Threads アカウントは台湾人だと表明しました。カード所有者のアカウントとは限りません。',
   },
   ko: {
+    ...settingsMessages.ko, pending: '예시 대기 중', unavailable: '읽기 실패',
     demoName: 'Lee-Su-Threads · 섬 주민 증명 Demo', off: '꺼짐', waiting: '예시 페이지를 열면 로컬 색인이 생성됩니다.',
-    error: '데이터를 읽지 못했습니다. 잠시 후 다시 시도합니다.', synced: '최근 동기화 $1',
-    name: '섬 주민 증명', enabled: '섬 주민 증명 표시 (데모)', open: '예시 스레드 열기',
-    local: '예시 페이지에만 표시됩니다. 데이터는 이 기기에 저장되며 끄면 삭제됩니다.', close: '닫기',
+    error: '데이터를 읽지 못했습니다. 잠시 후 다시 시도합니다.', fullSync: '최근 동기화 $1',
+    name: '섬 주민 증명', open: '예시 스레드 열기',
+    notice: '예시 페이지에만 표시됩니다. 끄면 기기에 저장된 예시 데이터는 삭제되지만 확인 기록과 두 가지 표시 설정은 유지됩니다.', close: '닫기',
     number: '증명 번호', age: '$1일 전 카드 사용', short: '[변경 $1회]', count: '이 카드의 계정 변경 횟수 $1회',
     unknown: '변경 횟수 정보 없음', more: '외 $1장', total: '총 $1장, 최근 카드 사용순입니다.',
     history: '이 증명에 기재된 Threads 계정', hidden: '숨겨진 계정', since: '$1부터',
