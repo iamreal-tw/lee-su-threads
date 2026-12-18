@@ -1,7 +1,7 @@
-import { buildIndex, DAY } from './index.js';
+import { buildIndex, isFresh } from './index.js';
 import { openDatabase, readCurrentMeta, transaction, replace } from './database.js';
 
-function lookup(db, names, details) {
+export function lookup(db, names, details) {
   return transaction(db, 'readonly', store => {
     const result = [];
     const images = new Map();
@@ -64,8 +64,7 @@ export function createProofStore(load, getConfig) {
         const config = await getConfig();
         if (!config?.enabled || config.version !== version) return null;
         let meta = await readCurrentMeta(db);
-        const elapsed = Date.now() - meta?.synced;
-        if (meta?.version !== version || !(elapsed >= 0 && elapsed < DAY)) {
+        if (meta?.version !== version || !isFresh(meta.synced)) {
           const snapshot = buildIndex(await load(config));
           if (!current()) return null;
           meta = { asOf: snapshot.asOf, synced: Date.now(), version };
