@@ -4,7 +4,9 @@ import { username, taiwanDate, DAY } from './index.js';
 export const MAX_AUTHORS_PER_READ = 50;
 
 export function authorOf(time) {
-  if (/^\/activity(?:\/|$)/.test(time.ownerDocument.location.pathname) || time.closest('[role="dialog"]')) return null;
+  const { pathname } = time.ownerDocument.location;
+  if (/^\/activity(?:\/|$)|\/(?:followers|following|likes)\/?$/.test(pathname) ||
+      time.closest('[role="dialog"], dialog, [hidden], [aria-hidden="true"]')) return null;
   const post = findPostContainer(time);
   if (!post || isUserListContext(post)) return null;
   const path = time.closest('a')?.getAttribute('href') || '';
@@ -39,7 +41,7 @@ function anchor(time) {
 
 // The page never receives a list of proofs. Only visible time elements can
 // initiate a local lookup; history is requested separately on interaction.
-export function watchFeed({ read, render, status }) {
+export function watchFeed({ read, render, status, accounts }) {
   const tracked = new Map();
   let disposed = false;
   let frame, timer, retry, synced, today;
@@ -102,6 +104,7 @@ export function watchFeed({ read, render, status }) {
       tracked.delete(time);
     }
     const pending = [];
+    const posts = new Set();
     for (const time of document.querySelectorAll('time')) {
       if (!tracked.has(time)) {
         tracked.set(time, {});
@@ -110,9 +113,14 @@ export function watchFeed({ read, render, status }) {
       const entry = tracked.get(time);
       if (!entry.visible) continue;
       const name = authorOf(time);
+      const post = name && findPostContainer(time);
+      if (!name || (accounts && !accounts.has(name)) || posts.has(post)) {
+        if (entry.name) remove(entry);
+        continue;
+      }
+      posts.add(post);
       if (name === entry.name && (!entry.badge || entry.badge.host.previousSibling === anchor(time))) continue;
       remove(entry);
-      if (!name) continue;
       entry.name = name;
       pending.push({ time, name, entry });
     }
@@ -124,7 +132,10 @@ export function watchFeed({ read, render, status }) {
     if (!disposed && !frame) frame = requestAnimationFrame(scan);
   }
   const observer = new MutationObserver(schedule);
-  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
+  observer.observe(document.body, {
+    childList: true, subtree: true, attributes: true, characterData: true,
+    attributeFilter: ['href', 'role', 'hidden', 'aria-hidden', 'data-pressable-container'],
+  });
   document.addEventListener('visibilitychange', refresh);
   scan();
   return () => {

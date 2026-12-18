@@ -22,14 +22,14 @@ function picture(image, fallback) {
 
 const date = iso => iso.replaceAll('-', '/');
 
-function section(card, t) {
+function section(card, t, origin) {
   const body = element('section');
   const hero = element('div', '', 'hero');
   const face = element('figure');
   face.append(picture(card.image, t('name')));
   if (card.image) face.append(element('figcaption', card.image.credit));
   const info = element('div');
-  const number = link(card.number, 'https://iamreal.tw/p/' + card.number);
+  const number = link(card.number, origin + '/p/' + card.number);
   const days = daysSince(card.last);
   const when = element('div');
   when.append(element('strong', t('age', days), days > 90 ? 'late' : ''), '（' + date(card.last) + '）');
@@ -47,7 +47,7 @@ function section(card, t) {
 }
 
 // Keep keyboard navigation within the same shadow tree as the trigger.
-export function createBadge(row, loadDetails, t) {
+export function createBadge(row, loadDetails, t, origin = 'https://iamreal.tw') {
   const host = element('span', '', 'iamreal-badge');
   const root = host.attachShadow({ mode: 'closed' });
   const button = element('button', '', 'badge');
@@ -111,10 +111,10 @@ export function createBadge(row, loadDetails, t) {
     header.append(element('span', t('name') + ' · @' + row.name), close);
     panel.append(header);
     if (detail.count > 1) panel.append(element('p', t('total', detail.count)));
-    for (const card of detail.items) panel.append(section(card, t));
+    for (const card of detail.items) panel.append(section(card, t, origin));
     if (detail.items.some(card => card.history.length > 1)) panel.append(element('p', t('old')));
     const footer = element('footer', t('disclaimer'));
-    footer.append(element('div', t('asOf', date(result.asOf))));
+    footer.append(element('div', t('asOf', result.asOf ? date(result.asOf) : t('unknownDate'))));
     panel.append(footer);
     root.append(panel);
     button.setAttribute('aria-expanded', 'true');
@@ -122,11 +122,11 @@ export function createBadge(row, loadDetails, t) {
     window.addEventListener('resize', position);
     window.addEventListener('scroll', position, true);
   }
-  host.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') show(); });
+  host.addEventListener('pointerenter', e => { if (e.isTrusted && e.pointerType !== 'touch') show(); });
   host.addEventListener('pointerleave', e => {
     if (e.pointerType !== 'touch' && !root.activeElement) timer = setTimeout(dismiss, 240);
   });
-  host.addEventListener('focusin', show);
+  root.addEventListener('focusin', show);
   host.addEventListener('focusout', () => {
     queueMicrotask(() => { if (!root.activeElement) dismiss(); });
   });
