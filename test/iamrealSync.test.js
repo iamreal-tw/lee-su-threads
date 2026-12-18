@@ -1,0 +1,78 @@
+import { expect, it, vi } from 'vitest';
+import { downloadIndex } from '../src/lib/iamreal/download.js';
+
+const now = Date.parse('2026-12-17T16:01:00Z');
+const origin = 'https://test-data.iamreal.tw/';
+const id = '7K2Q9FM4XDM9S346Q3D25VT4F5V37E3S3E28JT97KB6CQ643D800';
+const other = id.slice(0, 10) + '0'.repeat(42);
+const card = (scoped_id, username = 'alice') => ({
+  scoped_id, first: '2026-11-02', last_card_proof: '2026-11-28',
+  accounts: { threads: [{ username, from: '2026-11-02', to: null }] },
+});
+const setting = (only, username = 'alice', platform = 'threads') =>
+  ({ platform, username, only, date: '2026-12-06' });
+const lines = rows => rows.map(row => JSON.stringify(row) + '\n').join('');
+function files(summary, settings, missing = []) {
+  return vi.fn(async url => {
+    if (missing.includes(url.slice(origin.length))) return new Response('', { status: 404 });
+    return new Response(url.endsWith('/account-owner-settings.jsonl') ? settings : lines(summary));
+  });
+}
+
+it('downloads two bulk files for the Taiwan day without user data and accepts empty settings', async () => {
+  const request = files([card(id), card(other)], '');
+  const signal = new AbortController().signal;
+  const index = await downloadIndex(request, signal, now);
+  expect(index.asOf).toBe('2026-12-18');
+  expect(index.authors.get('alice')).toHaveLength(2);
+  expect(request.mock.calls.map(([url]) => url).sort()).toEqual([
+    origin + 'account-owner-settings.jsonl', origin + 'summary/2026-12-18.jsonl',
+  ]);
+  for (const [, options] of request.mock.calls) {
+    expect(options).toEqual({ credentials: 'omit', referrerPolicy: 'no-referrer',
+      cache: 'no-store', redirect: 'error', signal });
+  }
+});
+
+it.each([
+  [['summary/2026-12-18.jsonl'], '2026-12-17', 'summary/2026-12-17.jsonl'],
+  [['summary/2026-12-18.jsonl', 'summary/2026-12-17.jsonl'], null, 'summary/latest.jsonl'],
+])('falls back only on 404, keeping an unknown publication date distinct from sync time', async (missing, asOf, path) => {
+  const request = files([card(id)], '', missing);
+  const index = await downloadIndex(request, undefined, now);
+  expect(index.asOf).toBe(asOf);
+  expect(request.mock.calls.at(-1)[0]).toBe(origin + path);
+  expect(index.authors.size).toBe(1);
+});
+
+it('applies owner settings per full ID, platform and name, including historical names', async () => {
+  const selected = card(id, 'Alice');
+  selected.switch_count = { threads: 1 };
+  selected.accounts.threads.unshift(
+    { username: null, from: '2026-11-02', to: '2026-11-02' },
+    { username: 'previous', from: '2026-11-02', to: '2026-11-02' },
+  );
+  const hidden = card('2'.repeat(49) + '000', 'hidden');
+  const settings = lines([setting(id), setting(null, 'alice', 'other'),
+    setting(other, 'previous'), setting(null, 'hidden')]);
+  const index = await downloadIndex(files([card(other), selected, hidden], settings), undefined, now);
+  expect([...index.authors.keys()]).toEqual(['alice']);
+  expect(index.authors.get('alice').map(c => c.id)).toEqual([id]);
+  expect(index.authors.get('alice')[0].switches).toBe(1);
+  expect(index.authors.get('alice')[0].history.map(span => span.name)).toEqual(['alice', null, null]);
+  selected.accounts.threads.at(-1).to = '2026-11-28';
+  expect((await downloadIndex(files([card(other), selected], settings), undefined, now)).authors.size).toBe(0);
+});
+
+it.each([429, 500, 206])('rejects HTTP %i without trying a different summary', async status => {
+  const request = vi.fn(async url => url.includes('/summary/') ? new Response('', { status }) : new Response(''));
+  await expect(downloadIndex(request, undefined, now)).rejects.toThrow();
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it('never treats an absent or malformed owner file as permission to show all cards', async () => {
+  for (const request of [files([card(id)], '', ['account-owner-settings.jsonl']),
+    files([card(id)], '  '), files([card(id)], '{'), files([card(id)], lines([setting('short')]))]) {
+    await expect(downloadIndex(request, undefined, now)).rejects.toThrow();
+  }
+});
