@@ -1,4 +1,5 @@
 import '../popup.js';
+import { addProofSettings, shortDate } from '../lib/iamreal/settings.js';
 import { DAY } from '../lib/iamreal/index.js';
 import { watchSetting } from '../lib/iamreal/watchSetting.js';
 
@@ -7,26 +8,13 @@ const { runtime, storage } = browserAPI;
 const t = (key, value) => browserAPI.i18n.getMessage('sync_' + key, value);
 
 document.addEventListener('DOMContentLoaded', () => {
-  const panel = document.createElement('section');
-  panel.className = 'stat-card';
-  panel.style.cssText = 'align-items:stretch;text-align:start;margin-bottom:12px;line-height:1.5;font-size:12px';
-  const label = document.createElement('label');
-  label.style.cssText = 'display:flex;gap:8px;font-size:14px;font-weight:600;cursor:pointer';
-  const toggle = document.createElement('input');
-  toggle.type = 'checkbox';
-  toggle.id = 'iamrealToggle';
-  toggle.disabled = true;
-  const notice = document.createElement('p');
-  notice.id = 'iamrealNotice';
-  notice.style.margin = '6px 0';
-  notice.textContent = t('notice');
-  toggle.setAttribute('aria-describedby', notice.id);
-  label.append(toggle, t('toggle'));
-  const output = document.createElement('output');
-  output.id = 'iamrealStatus';
-  output.style.whiteSpace = 'pre-line';
-  panel.append(label, notice, output);
-  document.querySelector('.stats').before(panel);
+  const details = document.createElement('a');
+  details.href = 'https://github.com/iamreal-tw/lee-su-threads/blob/main/PRIVACY.md#' + t('privacySection');
+  details.textContent = t('details');
+  details.target = '_blank';
+  details.rel = 'noopener noreferrer';
+  const { toggle, output } = addProofSettings(browserAPI, t, enabled =>
+    refresh({ type: 'IAMREAL_SET', enabled }), details);
 
   let revision = 0;
   let timer;
@@ -36,6 +24,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const status = await runtime.sendMessage(message).catch(() => null);
     if (current !== revision) return;
     toggle.disabled = false;
+    output.title = '';
     if (!status) {
       const saved = await storage.local.get('iamreal').catch(() => null);
       if (current !== revision) return;
@@ -45,22 +34,20 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     toggle.checked = status.enabled;
-    const lines = [t(status.state ?? 'off')];
     if (status.state === 'ready') {
-      lines.push(t('date', status.asOf ?? t('unknown')), t('synced', new Date(status.synced).toLocaleString()));
+      output.textContent = t('synced', shortDate(status.synced));
+      output.title = [t('date', status.asOf ?? t('unknown')), t('synced', new Date(status.synced).toLocaleString())].join(' · ');
+    } else {
+      output.textContent = t(status.state ?? 'off');
+      if (status.state === 'error') output.title = t('errorDetail');
     }
     if (status.enabled) {
       // A worker can be stopped mid-download without sending a notification.
       const delay = status.state === 'ready' ? status.synced + DAY - Date.now() : 60000;
       timer = setTimeout(refresh, Math.max(0, delay));
     }
-    output.textContent = lines.join('\n');
   }
 
-  toggle.addEventListener('change', () => {
-    toggle.disabled = true;
-    refresh({ type: 'IAMREAL_SET', enabled: toggle.checked });
-  });
   runtime.onMessage.addListener(message => {
     if (message.type === 'IAMREAL_CHANGED') refresh();
   });

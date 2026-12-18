@@ -84,7 +84,7 @@ it('batches only visible test authors, reads details on demand and drops stale v
   // Both mobile and desktop timestamps can coexist in the same author row.
   posts[0].append(posts[0].lastChild.cloneNode(true));
   const badges = () => document.querySelectorAll('.iamreal-badge').length;
-  const row = { name: 'alice', count: 2, items: [{ last: '2026-09-01', switches: 2 }] };
+  const row = { name: 'alice', count: 2, items: [{ last: '2020-09-01', switches: 2 }] };
   const result = { version: 'v1', synced: Date.now(), asOf: null, rows: [row] };
   watchThreads(api, new Set(['alice', 'bob', 'carol']));
   try {
@@ -97,12 +97,23 @@ it('batches only visible test authors, reads details on demand and drops stale v
     update();
     await vi.waitFor(() => expect(badges()).toBe(2));
     expect(runtime.sendMessage).toHaveBeenCalledTimes(2);
-    const root = shadow.mock.results[0].value;
+    const firstBadge = () => shadow.mock.results.find(({ value }) => posts[0].contains(value.host))?.value;
+    expect(firstBadge().querySelector('.late')).toBeTruthy();
+    setting({ iamrealMarkAge: { newValue: false } }, 'local');
+    await vi.waitFor(() => expect(firstBadge().querySelector('.late')).toBeNull());
+    expect(firstBadge().querySelector('.switches')).toBeTruthy();
+    setting({ iamrealMarkChanges: { newValue: false } }, 'local');
+    await vi.waitFor(() => expect(firstBadge().querySelector('.switches')).toBeNull());
+    expect(firstBadge().querySelector('button').textContent).toBe('島民證明（測試）＋1 張');
+    setting({ iamrealMarkAge: { newValue: true }, iamrealMarkChanges: { newValue: true } }, 'local');
+    await vi.waitFor(() => expect(firstBadge().querySelector('.late')).toBeTruthy());
+    const root = firstBadge();
+    runtime.sendMessage.mockClear();
     expect(root.querySelector('button').textContent).toContain('[改填2次]＋1 張');
     expect(root.host.shadowRoot).toBeNull();
     root.host.dispatchEvent(new Event('pointerenter'));
     root.host.dispatchEvent(new Event('focusin'));
-    expect(runtime.sendMessage).toHaveBeenCalledTimes(2);
+    expect(runtime.sendMessage).not.toHaveBeenCalled();
     const items = ['7K2Q9FM4XD', '7K2Q9FM4XE'].map(number => ({
       number, last: '2026-09-01', history: [{ name: null, from: '2026-01-02', to: '2026-02-03' },
         { name: 'alice', from: '2026-02-03', to: null }],
@@ -130,10 +141,10 @@ it('batches only visible test authors, reads details on demand and drops stale v
     runtime.sendMessage.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
     update();
     expect(badges()).toBe(0);
-    await vi.waitFor(() => expect(runtime.sendMessage).toHaveBeenCalledTimes(4));
+    await vi.waitFor(() => expect(runtime.sendMessage).toHaveBeenCalledTimes(2));
     runtime.sendMessage.mockResolvedValue(null);
     update();
-    await vi.waitFor(() => expect(runtime.sendMessage).toHaveBeenCalledTimes(5));
+    await vi.waitFor(() => expect(runtime.sendMessage).toHaveBeenCalledTimes(3));
     finish(result);
     await Promise.resolve();
     await Promise.resolve();
