@@ -43,6 +43,12 @@ it('only forwards bounded, allowlisted requests from this extension in a top-lev
   await vi.waitFor(() => expect(respond).toHaveBeenLastCalledWith(null));
 });
 
+it('names proofs without a test label in all five languages', () => {
+  expect(Object.fromEntries(Object.entries(messages).map(([locale, strings]) => [locale, strings.proof_name]))).toEqual({
+    zh_TW: '島民證明', zh_CN: '岛民证明', en: 'Island Proof', ja: '島民証明', ko: '섬 주민 증명',
+  });
+});
+
 it('batches only visible test authors, reads details on demand and drops stale views on change', async () => {
   const { watchThreads } = await import('../src/iamreal-sync/threads.js');
   let setting, changed, intersect;
@@ -104,7 +110,7 @@ it('batches only visible test authors, reads details on demand and drops stale v
     expect(firstBadge().querySelector('.switches')).toBeTruthy();
     setting({ iamrealMarkChanges: { newValue: false } }, 'local');
     await vi.waitFor(() => expect(firstBadge().querySelector('.switches')).toBeNull());
-    expect(firstBadge().querySelector('button').textContent).toBe('島民證明（測試）＋1 張');
+    expect(firstBadge().querySelector('button').textContent).toBe('島民證明＋1 張');
     setting({ iamrealMarkAge: { newValue: true }, iamrealMarkChanges: { newValue: true } }, 'local');
     await vi.waitFor(() => expect(firstBadge().querySelector('.late')).toBeTruthy());
     const root = firstBadge();
