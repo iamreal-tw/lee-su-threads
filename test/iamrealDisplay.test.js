@@ -124,7 +124,7 @@ it('batches only visible test authors, reads details on demand and drops stale v
     expect(runtime.sendMessage).toHaveBeenLastCalledWith({
       type: 'IAMREAL_READ', names: ['alice'], details: true, version: 'v1',
     });
-    expect(root.querySelector('.hero a').href).toBe('https://test.iamreal.tw/p/7K2Q9FM4XD');
+    expect(root.querySelector('.hero a').href).toBe('https://iamreal.tw/p/7K2Q9FM4XD');
     expect(root.querySelector('.span a').href).toBe('https://www.threads.com/@alice');
     for (const link of root.querySelectorAll('a')) {
       expect(link.rel).toBe('noopener noreferrer');
@@ -167,7 +167,7 @@ it('shows local artwork with its credit and falls back to text for unavailable o
     .map((image, i) => ({ image, last: '2026-01-02', number: '7K2Q9FM4X' + i, history: [] }));
   const row = { name: 'alice', count: 4, items };
   const badge = createBadge(row, async () => ({ rows: [row], asOf: '2026-01-03' }),
-    key => key, 'https://test.iamreal.tw');
+    key => key, 'https://iamreal.tw');
   document.body.append(badge.host);
   try {
     const root = shadows.mock.results[0].value;
@@ -177,7 +177,7 @@ it('shows local artwork with its credit and falls back to text for unavailable o
     expect([...root.querySelectorAll('figure')].map(node => node.textContent)).toEqual(['Artist', 'name', 'name', 'name']);
     expect(root.querySelectorAll('figure img')).toHaveLength(1);
     expect(root.querySelector('figure img').alt).toBe('Coast');
-    expect(root.querySelector('.hero a').href).toBe('https://test.iamreal.tw/p/7K2Q9FM4X0');
+    expect(root.querySelector('.hero a').href).toBe('https://iamreal.tw/p/7K2Q9FM4X0');
     root.querySelector('figure img').dispatchEvent(new Event('error'));
     expect(root.querySelector('figure').textContent).toBe('name');
   } finally {

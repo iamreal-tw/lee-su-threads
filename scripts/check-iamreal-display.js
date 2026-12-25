@@ -12,7 +12,7 @@ const html = `<!doctype html><link rel="icon" href="data:,">
   <article>${post('outside')}</article><div role="dialog"><article>${post('alice')}</article></div>
   <article style="margin-top:200vh">${post('alice')}</article>`;
 const sha256 = 'a'.repeat(64);
-const thumbnail = 'https://test.iamreal.tw/face-img/' + sha256 + '.small.365-126-100.png';
+const thumbnail = 'https://iamreal.tw/face-img/' + sha256 + '.small.365-126-100.png';
 const fixtures = new Map([[url, html], [thumbnail, {
   body: await readFile('demo/iamreal/faces/p-bear-face.png', 'base64'),
   responseHeaders: [{ name: 'Content-Type', value: 'image/png' }],
@@ -88,12 +88,12 @@ try {
   })()`);
   await page.command('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
   const dom = async () => JSON.stringify(await page.command('DOM.getDocument', { depth: -1, pierce: true }));
-  await until(async () => (await dom()).includes('https://test.iamreal.tw/p/7K2Q9FM4X3'), 'second proof');
+  await until(async () => (await dom()).includes('https://iamreal.tw/p/7K2Q9FM4X3'), 'second proof');
   assert.deepEqual(await worker.evaluate('reads.filter(([, detail]) => detail)'), [[['alice'], true]]);
   const details = await dom();
   assert.ok(details.includes('Artist A') && details.includes('Artist B'));
   assert.equal(details.match(/data:image\/png;base64,/g)?.length, 3); // Badge and both proofs.
-  assert.ok(details.includes('https://test.iamreal.tw/p/7K2Q9FM4X0'));
+  assert.ok(details.includes('https://iamreal.tw/p/7K2Q9FM4X0'));
   assert.match(details, /https:\/\/www\.threads\.com\/@alice/);
   assert.doesNotMatch(details, /hidden_old/);
   assert.equal(await worker.evaluate('calls.length'), 5);
@@ -111,13 +111,13 @@ try {
   await page.wait(count + ' === 2');
   await page.command('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
   await page.command('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
-  await until(async () => (await dom()).includes('https://test.iamreal.tw/p/7K2Q9FM4X3'), 'text-only details');
+  await until(async () => (await dom()).includes('https://iamreal.tw/p/7K2Q9FM4X3'), 'text-only details');
   const withdrawn = await dom();
   assert.ok(!/Artist [AB]|data:image\/png;base64,/.test(withdrawn));
   console.log('PASS one shared crop, both credits and proof links, withdrawal with an open detail');
   await page.evaluate('scrollTo(0, document.body.scrollHeight)');
   await page.wait(count + ' === 1 && !!document.querySelector("body > article:last-of-type .iamreal-badge")');
-  assert.doesNotMatch(await dom(), /test\.iamreal\.tw\/p\//);
+  assert.doesNotMatch(await dom(), /https:\/\/iamreal\.tw\/p\//);
   await page.evaluate('document.querySelector("body > article:last-of-type a").href = "/@outside"');
   await page.wait(count + ' === 0');
   await page.evaluate('scrollTo(0, 0)');

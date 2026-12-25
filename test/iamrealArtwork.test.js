@@ -6,10 +6,10 @@ import { buildIndex } from '../src/lib/iamreal/index.js';
 import vector from './fixtures/face-map.json';
 
 const [first, second] = vector.cards.map(row => row.scoped_id);
-const mapURL = 'https://test-data.iamreal.tw/face-map.jsonl';
-const listURL = 'https://test-data.iamreal.tw/faces/index.jsonl';
+const mapURL = 'https://data.iamreal.tw/face-map.jsonl';
+const listURL = 'https://data.iamreal.tw/faces/index.jsonl';
 const sha256 = '0123456789abcdef'.repeat(4);
-const thumbnail = 'https://test.iamreal.tw/face-img/' + sha256 + '.small.png';
+const thumbnail = 'https://iamreal.tw/face-img/' + sha256 + '.small.png';
 const bear = { code: 'black-bear', name: '台灣黑熊', credit: '島民證明', credit_url: '',
   ink: 'light', shade: 'standard', sha256, licence: 'repository', designer: 'official' };
 const png = readFileSync('demo/iamreal/faces/p-bear-face.png');
@@ -90,7 +90,7 @@ it('replaces artwork without another proof and never restores a missing or withd
   const request = files({ map: newMap, list });
   expect(await downloadArtwork(request)).toEqual(new Map([[first,
     { key: 'new', credit: '@alice', title: bear.name, src, allowed: true }]]));
-  expect(request.mock.calls.at(-1)[0]).toBe('https://test.iamreal.tw/face-img/' + '1'.repeat(64) + '.small.365-126-100.png');
+  expect(request.mock.calls.at(-1)[0]).toBe('https://iamreal.tw/face-img/' + '1'.repeat(64) + '.small.365-126-100.png');
   expect(await read({ map: newMap })).toBeUndefined();
   expect(await read({ list: '' })).toBeUndefined();
   expect(await read({ map: lines([{ as_of: vector.as_of }]) })).toBeUndefined();
@@ -173,7 +173,7 @@ it('drops only the withdrawn code when another listing still uses the same cropp
       key: 'shared', title: bear.name, credit: '@alice', allowed: true, src,
     }]]));
     expect(request.mock.calls.slice(2).map(([url]) => url)).toEqual([
-      'https://test.iamreal.tw/face-img/' + sha256 + '.small.10-10-110.png',
+      'https://iamreal.tw/face-img/' + sha256 + '.small.10-10-110.png',
     ]);
   }
 });

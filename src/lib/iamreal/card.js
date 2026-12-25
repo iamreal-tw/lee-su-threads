@@ -1,6 +1,7 @@
 import { element } from './dom.js';
 import style from './card.css';
 import { daysSince } from './index.js';
+import { site } from './site.js';
 
 function link(text, href) {
   const node = element('a', text);
@@ -50,7 +51,7 @@ function section(card, t, origin) {
 }
 
 // Keep keyboard navigation within the same shadow tree as the trigger.
-export function createBadge(row, loadDetails, t, origin = 'https://iamreal.tw', markers = {}) {
+export function createBadge(row, loadDetails, t, origin = site, markers = {}) {
   const host = element('span', '', 'iamreal-badge');
   const root = host.attachShadow({ mode: 'closed' });
   const button = element('button', '', 'badge');

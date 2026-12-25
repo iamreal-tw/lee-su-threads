@@ -1,5 +1,6 @@
-const data = 'https://test-data.iamreal.tw/';
-const pictures = 'https://test.iamreal.tw/face-img/';
+import { dataSite, site } from './site.js';
+
+const pictures = site + '/face-img/';
 
 async function rows(response) {
   if (response.status !== 200) throw new Error('Artwork file unavailable');
@@ -96,8 +97,8 @@ export async function downloadArtwork(request, signal) {
   });
   try {
     const [entries, list] = await Promise.all([
-      get(data + 'face-map.jsonl').then(rows).then(readMap),
-      get(data + 'faces/index.jsonl').then(rows),
+      get(dataSite + '/face-map.jsonl').then(rows).then(readMap),
+      get(dataSite + '/faces/index.jsonl').then(rows),
     ]);
     const faces = await downloadFaces(list, get, controller.signal);
     const artwork = new Map();
