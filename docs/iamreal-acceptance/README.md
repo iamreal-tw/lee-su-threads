@@ -2,7 +2,7 @@
 
 [第 7 號工作票](https://github.com/iamreal-tw/lee-su-threads/issues/7) · 首次驗收 2026-12-18 16:20–16:39（外掛基準 `4689216`） · 補驗 12/19 06:53–06:54（台灣時間）
 
-以下是當時連測試站的紀錄。[第 16 號工作票](https://github.com/iamreal-tw/lee-su-threads/issues/16)之後，建置預設連正式站 `iamreal.tw` 和 `data.iamreal.tw`。重現步驟裡的兩個測試網域，在目前的建置要換成這兩個。網址集中在 [site.js](../../src/lib/iamreal/site.js)。
+以下是當時連測試站的紀錄。[第 16 號工作票](https://github.com/iamreal-tw/lee-su-threads/issues/16)之後，建置預設連正式站 `iamreal.tw` 和 `data.iamreal.tw`。用目前的建置重現時，重現步驟和操作細節裡的測試站與兩個測試網域都要換成正式站的。網址集中在 [site.js](../../src/lib/iamreal/site.js)。
 
 Chrome for Testing 和 Firefox 都能整批同步測試站的三張證明。兩位作者分別顯示一張、兩張，雙卡收合成首張加「＋1 張」。三張的編號、過卡日、署名和縮圖都與測試站相符。
 

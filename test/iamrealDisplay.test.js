@@ -167,7 +167,7 @@ it('shows local artwork with its credit and falls back to text for unavailable o
     .map((image, i) => ({ image, last: '2026-01-02', number: '7K2Q9FM4X' + i, history: [] }));
   const row = { name: 'alice', count: 4, items };
   const badge = createBadge(row, async () => ({ rows: [row], asOf: '2026-01-03' }),
-    key => key, 'https://iamreal.tw');
+    key => key, 'https://proofs.example');
   document.body.append(badge.host);
   try {
     const root = shadows.mock.results[0].value;
@@ -177,7 +177,7 @@ it('shows local artwork with its credit and falls back to text for unavailable o
     expect([...root.querySelectorAll('figure')].map(node => node.textContent)).toEqual(['Artist', 'name', 'name', 'name']);
     expect(root.querySelectorAll('figure img')).toHaveLength(1);
     expect(root.querySelector('figure img').alt).toBe('Coast');
-    expect(root.querySelector('.hero a').href).toBe('https://iamreal.tw/p/7K2Q9FM4X0');
+    expect(root.querySelector('.hero a').href).toBe('https://proofs.example/p/7K2Q9FM4X0');
     root.querySelector('figure img').dispatchEvent(new Event('error'));
     expect(root.querySelector('figure').textContent).toBe('name');
   } finally {
