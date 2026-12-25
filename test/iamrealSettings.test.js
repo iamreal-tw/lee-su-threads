@@ -33,8 +33,8 @@ it('keeps the first-use summary short and links to the detailed disclosures in a
   const sections = policy.split('### ').filter(text => /^(Optional Island Proof sync|選用的島民證明同步)/.test(text));
   expect(sections).toHaveLength(2);
   for (const section of sections) {
-    expect(section).toContain('test-data.iamreal.tw');
-    expect(section).toContain('test.iamreal.tw');
+    expect(section).toContain('**data.iamreal.tw**');
+    expect(section).toContain('**iamreal.tw**');
     expect(section).toContain('IP');
   }
   for (const [locale, strings] of Object.entries(messages)) {

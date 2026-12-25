@@ -1,6 +1,5 @@
 import { buildIndex, DAY, taiwanDate } from './index.js';
-
-const origin = 'https://test-data.iamreal.tw/';
+import { dataSite } from './site.js';
 
 async function rows(response) {
   if (response.status !== 200) throw new Error('Proof file unavailable');
@@ -21,7 +20,7 @@ export async function downloadIndex(request, signal, now = Date.now(), downloadA
   const get = async path => {
     if (signal?.aborted) throw new Error('Sync cancelled');
     // Fetch supplies the cached body after a 304. A bare 304 has no usable body.
-    const response = await request(origin + path, {
+    const response = await request(dataSite + '/' + path, {
       credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-cache', redirect: 'error', signal,
     });
     if (response.status === 429) {

@@ -12,15 +12,19 @@ for (const name of ['chrome', 'firefox']) {
   assert.equal(variant.content_scripts[0].js.pop(), 'display.js');
   assert.match(await readFile(sync + 'display.js', 'utf8'), /IAMREAL_READ/);
   assert.match(await readFile(sync + 'background.js', 'utf8'), /IAMREAL_READ/);
-  assert.deepEqual(variant.host_permissions, [...base.host_permissions, 'https://test.iamreal.tw/*']);
+  assert.deepEqual(variant.host_permissions, [...base.host_permissions, 'https://iamreal.tw/*']);
   for (const key of ['permissions', 'content_scripts', 'web_accessible_resources']) {
     assert.deepEqual(variant[key], base[key]);
   }
   for (const file of ['content.js', 'injected.js']) {
     assert.deepEqual(await readFile(sync + file), await readFile(regular + file));
   }
+  const shipped = await Promise.all(['background.js', 'popup.js', 'display.js', 'manifest.json']
+    .map(file => readFile(sync + file, 'utf8')));
+  assert.doesNotMatch(shipped.join(''), /test(-data)?\.iamreal\.tw/);
+  assert.match(shipped[0], /https:\/\/data\.iamreal\.tw/);
   for (const file of ['popup.js', 'background.js']) {
-    assert.doesNotMatch(await readFile(regular + file, 'utf8'), /IAMREAL_READ|IAMREAL_SET|test-data\.iamreal\.tw/);
+    assert.doesNotMatch(await readFile(regular + file, 'utf8'), /IAMREAL_READ|IAMREAL_SET|data\.iamreal\.tw/);
     assert.doesNotMatch(await readFile(sync + file, 'utf8'), /iamrealDemo|weekend\.walks/);
   }
 }
@@ -36,9 +40,9 @@ const jsonl = text => ({
   body: Buffer.from(text).toString('base64'),
 });
 const fixtures = new Map([
-  ['https://test-data.iamreal.tw/face-map.jsonl', jsonl(vector.file)],
-  ['https://test-data.iamreal.tw/faces/index.jsonl', jsonl(JSON.stringify(face) + '\n')],
-  ['https://test.iamreal.tw/face-img/' + sha256 + '.small.png',
+  ['https://data.iamreal.tw/face-map.jsonl', jsonl(vector.file)],
+  ['https://data.iamreal.tw/faces/index.jsonl', jsonl(JSON.stringify(face) + '\n')],
+  ['https://iamreal.tw/face-img/' + sha256 + '.small.png',
     { responseHeaders: [{ name: 'Content-Type', value: 'image/png' }], body: png }],
 ]);
 const browser = await launch(process.env.CHROMIUM || 'chromium', 'dist/iamreal-sync/chrome', fixtures);
@@ -144,7 +148,7 @@ try {
 
   // Leave the same summary and account settings in place across daily refreshes.
   async function refresh(list) {
-    fixtures.set('https://test-data.iamreal.tw/faces/index.jsonl', jsonl(list));
+    fixtures.set('https://data.iamreal.tw/faces/index.jsonl', jsonl(list));
     await worker.evaluate('Date.now = ((now) => () => now() + 86401000)(Date.now); void 0');
     await a.evaluate('browserAPI.runtime.sendMessage({ type: "IAMREAL_STATUS" })');
     await both('state("waiting")');

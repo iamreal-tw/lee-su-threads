@@ -2,7 +2,7 @@ import { expect, it, onTestFinished, vi } from 'vitest';
 import { downloadIndex } from '../src/lib/iamreal/download.js';
 
 const now = Date.parse('2026-12-17T16:01:00Z');
-const origin = 'https://test-data.iamreal.tw/';
+const origin = 'https://data.iamreal.tw/';
 const id = '7K2Q9FM4XDM9S346Q3D25VT4F5V37E3S3E28JT97KB6CQ643D800';
 const other = id.slice(0, 10) + '0'.repeat(42);
 const card = (scoped_id, username = 'alice') => ({

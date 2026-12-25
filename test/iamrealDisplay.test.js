@@ -43,6 +43,12 @@ it('only forwards bounded, allowlisted requests from this extension in a top-lev
   await vi.waitFor(() => expect(respond).toHaveBeenLastCalledWith(null));
 });
 
+it('names proofs without a test label in all five languages', () => {
+  expect(Object.fromEntries(Object.entries(messages).map(([locale, strings]) => [locale, strings.proof_name]))).toEqual({
+    zh_TW: '島民證明', zh_CN: '岛民证明', en: 'Island Proof', ja: '島民証明', ko: '섬 주민 증명',
+  });
+});
+
 it('batches only visible test authors, reads details on demand and drops stale views on change', async () => {
   const { watchThreads } = await import('../src/iamreal-sync/threads.js');
   let setting, changed, intersect;
@@ -104,7 +110,7 @@ it('batches only visible test authors, reads details on demand and drops stale v
     expect(firstBadge().querySelector('.switches')).toBeTruthy();
     setting({ iamrealMarkChanges: { newValue: false } }, 'local');
     await vi.waitFor(() => expect(firstBadge().querySelector('.switches')).toBeNull());
-    expect(firstBadge().querySelector('button').textContent).toBe('島民證明（測試）＋1 張');
+    expect(firstBadge().querySelector('button').textContent).toBe('島民證明＋1 張');
     setting({ iamrealMarkAge: { newValue: true }, iamrealMarkChanges: { newValue: true } }, 'local');
     await vi.waitFor(() => expect(firstBadge().querySelector('.late')).toBeTruthy());
     const root = firstBadge();
@@ -124,7 +130,7 @@ it('batches only visible test authors, reads details on demand and drops stale v
     expect(runtime.sendMessage).toHaveBeenLastCalledWith({
       type: 'IAMREAL_READ', names: ['alice'], details: true, version: 'v1',
     });
-    expect(root.querySelector('.hero a').href).toBe('https://test.iamreal.tw/p/7K2Q9FM4XD');
+    expect(root.querySelector('.hero a').href).toBe('https://iamreal.tw/p/7K2Q9FM4XD');
     expect(root.querySelector('.span a').href).toBe('https://www.threads.com/@alice');
     for (const link of root.querySelectorAll('a')) {
       expect(link.rel).toBe('noopener noreferrer');
@@ -167,7 +173,7 @@ it('shows local artwork with its credit and falls back to text for unavailable o
     .map((image, i) => ({ image, last: '2026-01-02', number: '7K2Q9FM4X' + i, history: [] }));
   const row = { name: 'alice', count: 4, items };
   const badge = createBadge(row, async () => ({ rows: [row], asOf: '2026-01-03' }),
-    key => key, 'https://test.iamreal.tw');
+    key => key, 'https://proofs.example');
   document.body.append(badge.host);
   try {
     const root = shadows.mock.results[0].value;
@@ -177,7 +183,7 @@ it('shows local artwork with its credit and falls back to text for unavailable o
     expect([...root.querySelectorAll('figure')].map(node => node.textContent)).toEqual(['Artist', 'name', 'name', 'name']);
     expect(root.querySelectorAll('figure img')).toHaveLength(1);
     expect(root.querySelector('figure img').alt).toBe('Coast');
-    expect(root.querySelector('.hero a').href).toBe('https://test.iamreal.tw/p/7K2Q9FM4X0');
+    expect(root.querySelector('.hero a').href).toBe('https://proofs.example/p/7K2Q9FM4X0');
     root.querySelector('figure img').dispatchEvent(new Event('error'));
     expect(root.querySelector('figure').textContent).toBe('name');
   } finally {
