@@ -7,7 +7,8 @@ import { launch, until } from '../demo/iamreal/chromium.js';
 const url = 'https://www.threads.com/';
 const post = name => `<div><a href="/@${name}">${name}</a>
   <a href="/@${name}/post/abc"><time>1h</time></a></div>`;
-const html = `<!doctype html><link rel="icon" href="data:,">
+// Threads transforms the feed, which moves fixed descendants off screen.
+const html = `<!doctype html><link rel="icon" href="data:,"><style>body { transform: translateX(0); margin: 100px 200px }</style>
   <article><a href="/@bob">Repost</a>${post('alice')}<article>${post('bob')}</article></article>
   <article>${post('outside')}</article><div role="dialog"><article>${post('alice')}</article></div>
   <article style="margin-top:200vh">${post('alice')}</article>`;
@@ -90,6 +91,11 @@ try {
   const dom = async () => JSON.stringify(await page.command('DOM.getDocument', { depth: -1, pierce: true }));
   await until(async () => (await dom()).includes('https://iamreal.tw/p/7K2Q9FM4X3'), 'second proof');
   assert.deepEqual(await worker.evaluate('reads.filter(([, detail]) => detail)'), [[['alice'], true]]);
+  assert.ok(await page.evaluate(`(() => {
+    const badge = document.querySelector('.iamreal-badge');
+    const { left, bottom } = badge.getBoundingClientRect();
+    return document.elementFromPoint(left + 20, bottom + 30) === badge;
+  })()`), 'details open below the badge');
   const details = await dom();
   assert.ok(details.includes('Artist A') && details.includes('Artist B'));
   assert.equal(details.match(/data:image\/png;base64,/g)?.length, 3); // Badge and both proofs.

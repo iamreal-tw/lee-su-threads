@@ -120,7 +120,10 @@ export function createBadge(row, loadDetails, t, origin = site, markers = {}) {
     const footer = element('footer', t('disclaimer'));
     footer.append(element('div', t('asOf', result.asOf ? date(result.asOf) : t('unknownDate'))));
     panel.append(footer);
+    // The top layer keeps viewport coordinates inside Threads' transformed feed.
+    panel.popover = 'manual';
     root.append(panel);
+    panel.showPopover?.();
     button.setAttribute('aria-expanded', 'true');
     position();
     window.addEventListener('resize', position);
