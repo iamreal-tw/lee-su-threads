@@ -48,15 +48,24 @@ function anchor(time) {
 }
 
 // The location badge, or the button that fetches it, may arrive after ours.
-// content.js inserts both beside the span that holds the time.
+// content.js and postUI.js insert them beside the span that holds the time.
+// Stay outside the post link even when that span is inside it.
 function placement(time) {
   let last = anchor(time);
-  let next = (time.closest('span') || time.parentElement).nextElementSibling;
+  const outer = time.closest('span') || time.parentElement;
+  let next = (outer.contains(last) ? outer : last).nextElementSibling;
   while (next?.matches('.threads-profile-info-badge, .threads-fetch-btn, .iamreal-badge')) {
     if (!next.matches('.iamreal-badge')) last = next;
     next = next.nextElementSibling;
   }
   return last;
+}
+
+// Authors sharing a row can follow the same location. Any order will do.
+function follows(host, last) {
+  let previous = host.previousSibling;
+  while (previous !== last && previous?.matches?.('.iamreal-badge')) previous = previous.previousSibling;
+  return previous === last;
 }
 
 // The page never receives a list of proofs. Only visible time elements can
@@ -165,7 +174,10 @@ export function watchFeed({ read, render, status }) {
       rows.add(row);
       if (name === entry.name) {
         const last = placement(time);
-        if (entry.badge && entry.badge.host.previousSibling !== last) last.after(entry.badge.host);
+        if (entry.badge && !follows(entry.badge.host, last)) {
+          entry.badge.dismiss(); // Moving the host hides an open popover.
+          last.after(entry.badge.host);
+        }
         continue;
       }
       remove(entry);

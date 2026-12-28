@@ -178,8 +178,9 @@ it('keeps the proof after the location without another read when the location ar
   const span = document.querySelector('span');
   const host = document.createElement('span');
   host.className = 'iamreal-badge';
+  const dismiss = vi.fn();
   const read = vi.fn().mockResolvedValue({ synced: Date.now(), rows: [{ name: 'alice' }] });
-  const stop = watchFeed({ read, status() {}, render: () => ({ host, dismiss() {} }) });
+  const stop = watchFeed({ read, status() {}, render: () => ({ host, dismiss }) });
   try {
     await vi.waitFor(() => expect(host.previousSibling).toBe(span.firstChild));
     const button = document.createElement('button');
@@ -188,12 +189,55 @@ it('keeps the proof after the location without another read when the location ar
     await vi.waitFor(() => expect(host.previousSibling).toBe(button));
     const place = document.createElement('span');
     place.className = 'threads-profile-info-badge';
-    button.replaceWith(place);
-    await vi.waitFor(() => expect(host.previousSibling).toBe(place));
+    // The extension keeps the button, hidden, after the location it fetched.
+    button.before(place);
+    button.style.display = 'none';
+    await vi.waitFor(() => expect(host.previousSibling).toBe(button));
+    expect(place.nextSibling).toBe(button);
     expect(host.nextSibling.id).toBe('author');
+    dismiss.mockClear();
+    button.remove();
     host.remove();
     await vi.waitFor(() => expect(host.previousSibling).toBe(place));
+    expect(dismiss).toHaveBeenCalledOnce();
     expect(read).toHaveBeenCalledOnce();
+  } finally {
+    stop();
+  }
+});
+
+it.each([
+  ['outside a post link that contains the location',
+    `<a href="/@alice">alice</a><a id="last" href="/@alice/post/abc"><span><time>1h</time></span>
+      <span class="threads-profile-info-badge"></span></a>`, 1],
+  ['without reordering two authors that share a location',
+    `<span><b><a href="/@alice">alice</a><a href="/@alice/post/a"><time>1h</time></a></b>
+      <b><a href="/@bob">bob</a><a href="/@bob/post/b"><time>1h</time></a></b></span
+      ><span id="last" class="threads-profile-info-badge"></span>`, 2],
+])('places proofs %s', async (_, html, count) => {
+  const { watchFeed } = await import('../src/lib/iamreal/feed.js');
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(callback) { this.callback = callback; }
+    observe(target) { this.callback([{ target, isIntersecting: true }]); }
+    disconnect() {}
+    unobserve() {}
+  });
+  document.body.innerHTML = '<article><div>' + html + '</div></article>';
+  const dismiss = vi.fn();
+  const stop = watchFeed({
+    read: async names => ({ synced: Date.now(), rows: names.map(name => ({ name })) }),
+    status() {},
+    render: () => {
+      const host = document.createElement('span');
+      host.className = 'iamreal-badge';
+      return { host, dismiss };
+    },
+  });
+  try {
+    await vi.waitFor(() => expect(document.querySelectorAll('.iamreal-badge')).toHaveLength(count));
+    expect(document.querySelector('#last').nextSibling.className).toBe('iamreal-badge');
+    await new Promise(resolve => setTimeout(resolve, 100)); // Several frames, to catch a loop.
+    expect(dismiss).not.toHaveBeenCalled();
   } finally {
     stop();
   }

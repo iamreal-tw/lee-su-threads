@@ -103,6 +103,22 @@ try {
   assert.match(details, /https:\/\/www\.threads\.com\/@alice/);
   assert.doesNotMatch(details, /hidden_old/);
   assert.equal(await worker.evaluate('calls.length'), 5);
+  // A location arriving with the details open moves the badge. They must reopen.
+  await page.evaluate(`(() => {
+    const place = document.createElement('span');
+    place.className = 'threads-profile-info-badge';
+    place.textContent = 'Taiwan';
+    document.querySelector('.iamreal-badge').after(place);
+  })()`);
+  await page.wait('document.querySelector(".iamreal-badge").previousElementSibling.matches(".threads-profile-info-badge")');
+  await until(async () => !(await dom()).includes('https://iamreal.tw/p/7K2Q9FM4X3'), 'details closed by the move');
+  const moved = await page.evaluate(`(() => {
+    const { left, top, width, height } = document.querySelector('.iamreal-badge').getBoundingClientRect();
+    return { x: left + width / 2, y: top + height / 2 };
+  })()`);
+  await page.command('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
+  await page.command('Input.dispatchMouseEvent', { type: 'mouseMoved', ...moved });
+  await until(async () => (await dom()).includes('https://iamreal.tw/p/7K2Q9FM4X3'), 'details after the move');
   // Expire the snapshot with a detail open. A withdrawn listing removes all
   // copies of the image, while the same summary still permits both proofs.
   await worker.evaluate('listed = false; finish = null; const now = Date.now; Date.now = () => now() + 86401000; void 0');

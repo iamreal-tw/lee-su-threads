@@ -116,7 +116,7 @@ node scripts/check-iamreal-display.js
 | Firefox | 100,000 | 28／33 | 5313／6314 | 3／4 | 1／2 | 33／35 |
 
 - 建索引從重播已解壓的內容到 IndexedDB 交易完成，含解析、過濾與解圖。重開資料庫含讀取版本和首批 20 人。批次均命中。小卡從插入可見作者列到偵測到小卡後的下一幀，使用實際的 watchFeed 和 createBadge，未跨擴充訊息通道，也未等到每個像素都畫完。
-- **另測完整重啟。** 用同一伺服器提供的五個檔案做本機回應，允許 `sample_00000` 至 `sample_00019`，首次同步後關閉瀏覽器。沿用相同設定檔及外掛 ID，從啟動行程計到本機貼文出現 20 個小卡節點。含自動化接線、開設定頁、Firefox 暫載與導覽。每次核對同步時間不變、0 次重抓。這一步不在前景頁面計時內，操作如下。
+- **另測完整重啟。** 用同一伺服器提供的五個檔案做本機回應，允許 `sample_00000` 至 `sample_00019`（現在的建置沒有名單，不用這一步），首次同步後關閉瀏覽器。沿用相同設定檔及外掛 ID，從啟動行程計到本機貼文出現 20 個小卡節點。含自動化接線、開設定頁、Firefox 暫載與導覽。每次核對同步時間不變、0 次重抓。這一步不在前景頁面計時內，操作如下。
   1. 取伺服器輸出的本機網址，把 `/<卡數>/summary.jsonl`、`/<卡數>/account-owner-settings.jsonl`、`/<卡數>/face-map.jsonl`、`/faces/index.jsonl`、`/bear.png` 的解壓後內容依檔名放入臨時副本。背景測試程式將 `/summary/*` 對到 summary.jsonl，`/face-img/*` 對到 bear.png，其餘三檔沿用檔名。用原生 fetch 讀 `browserAPI.runtime.getURL(檔名)`，每次讀取計數。
   2. 以設定頁的 `browserAPI.runtime.sendMessage({type: "IAMREAL_STATUS"})` 記下 ready 時的 synced。完全退出瀏覽器，保留設定檔。以單調時鐘在啟動行程前開始計時，再裝入同路徑測試版、開設定頁與攔截的本機貼文頁，讓 20 列都在視窗內。當 `document.querySelectorAll(".iamreal-badge").length` 首次為 20 即停止。比對 synced 和背景讀檔次數，每組重開三次。
 - 依執行順序，Chrome 一萬張為 1850、2349、2350 ms，十萬張為 2338、2843、2415 ms。Firefox 一萬張為 2068、2064、2087 ms，十萬張為 2179、2118、2103 ms。每組只有三次，不推估尾端延遲。
