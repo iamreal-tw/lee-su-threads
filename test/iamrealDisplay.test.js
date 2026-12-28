@@ -165,6 +165,40 @@ it('batches every visible author, reads details on demand and drops stale views 
   expect(badges()).toBe(0);
 });
 
+it('keeps the proof after the location without another read when the location arrives late', async () => {
+  const { watchFeed } = await import('../src/lib/iamreal/feed.js');
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(callback) { this.callback = callback; }
+    observe(target) { this.callback([{ target, isIntersecting: true }]); }
+    disconnect() {}
+    unobserve() {}
+  });
+  document.body.innerHTML = `<article><div><a href="/@alice">alice</a>
+    <span><a href="/@alice/post/abc"><time>1h</time></a></span><span id="author">· Author</span></div></article>`;
+  const span = document.querySelector('span');
+  const host = document.createElement('span');
+  host.className = 'iamreal-badge';
+  const read = vi.fn().mockResolvedValue({ synced: Date.now(), rows: [{ name: 'alice' }] });
+  const stop = watchFeed({ read, status() {}, render: () => ({ host, dismiss() {} }) });
+  try {
+    await vi.waitFor(() => expect(host.previousSibling).toBe(span.firstChild));
+    const button = document.createElement('button');
+    button.className = 'threads-fetch-btn';
+    span.after(button);
+    await vi.waitFor(() => expect(host.previousSibling).toBe(button));
+    const place = document.createElement('span');
+    place.className = 'threads-profile-info-badge';
+    button.replaceWith(place);
+    await vi.waitFor(() => expect(host.previousSibling).toBe(place));
+    expect(host.nextSibling.id).toBe('author');
+    host.remove();
+    await vi.waitFor(() => expect(host.previousSibling).toBe(place));
+    expect(read).toHaveBeenCalledOnce();
+  } finally {
+    stop();
+  }
+});
+
 it('shows local artwork with its credit and falls back to text for unavailable or disallowed images', async () => {
   const { createBadge } = await import('../src/lib/iamreal/card.js');
   const shadows = vi.spyOn(Element.prototype, 'attachShadow');

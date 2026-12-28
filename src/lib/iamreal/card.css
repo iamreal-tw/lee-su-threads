@@ -2,6 +2,7 @@
   all: initial;
   display: inline-flex;
   max-width: 100%;
+  margin-inline-start: 6px;
   vertical-align: middle;
   font: 13px/1.45 system-ui, sans-serif;
   color-scheme: light dark;

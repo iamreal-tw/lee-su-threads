@@ -47,6 +47,18 @@ function anchor(time) {
   return time.closest('a') || time.closest('span') || time;
 }
 
+// The location badge, or the button that fetches it, may arrive after ours.
+// content.js inserts both beside the span that holds the time.
+function placement(time) {
+  let last = anchor(time);
+  let next = (time.closest('span') || time.parentElement).nextElementSibling;
+  while (next?.matches('.threads-profile-info-badge, .threads-fetch-btn, .iamreal-badge')) {
+    if (!next.matches('.iamreal-badge')) last = next;
+    next = next.nextElementSibling;
+  }
+  return last;
+}
+
 // The page never receives a list of proofs. Only visible time elements can
 // initiate a local lookup; history is requested separately on interaction.
 export function watchFeed({ read, render, status }) {
@@ -116,7 +128,7 @@ export function watchFeed({ read, render, status }) {
         }
         return detail;
       });
-      anchor(time).after(entry.badge.host);
+      placement(time).after(entry.badge.host);
     }
   }
   const visibility = new IntersectionObserver(changes => {
@@ -151,7 +163,11 @@ export function watchFeed({ read, render, status }) {
         continue;
       }
       rows.add(row);
-      if (name === entry.name && (!entry.badge || entry.badge.host.previousSibling === anchor(time))) continue;
+      if (name === entry.name) {
+        const last = placement(time);
+        if (entry.badge && entry.badge.host.previousSibling !== last) last.after(entry.badge.host);
+        continue;
+      }
       remove(entry);
       entry.name = name;
       pending.push({ time, name, entry });
