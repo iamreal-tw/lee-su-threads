@@ -2,6 +2,7 @@
   all: initial;
   display: inline-flex;
   max-width: 100%;
+  margin-inline-start: 6px;
   vertical-align: middle;
   font: 13px/1.45 system-ui, sans-serif;
   color-scheme: light dark;
@@ -28,7 +29,7 @@ img { display: block; width: 32px; aspect-ratio: 360/227; border-radius: 4px; }
 .late { color: var(--age); }
 .switches { color: var(--change); font-size: 12px; font-weight: 550; }
 aside {
-  box-sizing: border-box; position: fixed; z-index: 2147483647; overflow: auto;
+  box-sizing: border-box; position: fixed; inset: auto; margin: 0; padding: 0; z-index: 2147483647; overflow: auto;
   width: min(378px, 100vw - 16px); max-height: 75vh; overscroll-behavior: contain;
   background: var(--paper); color: var(--ink); border-radius: 17px;
   box-shadow: 0 6px 32px #0002; border: 1px solid var(--line); overflow-wrap: anywhere;

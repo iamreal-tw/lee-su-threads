@@ -1,4 +1,4 @@
-// IAMREAL_TEST_ACCOUNTS=alice,bob npm run build:iamreal-sync
+// npm run build:iamreal-sync
 // CHROMIUM=/path/to/chromium node scripts/check-iamreal-display.js
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -7,7 +7,8 @@ import { launch, until } from '../demo/iamreal/chromium.js';
 const url = 'https://www.threads.com/';
 const post = name => `<div><a href="/@${name}">${name}</a>
   <a href="/@${name}/post/abc"><time>1h</time></a></div>`;
-const html = `<!doctype html><link rel="icon" href="data:,">
+// Threads transforms the feed, which moves fixed descendants off screen.
+const html = `<!doctype html><link rel="icon" href="data:,"><style>body { transform: translateX(0); margin: 100px 200px }</style>
   <article><a href="/@bob">Repost</a>${post('alice')}<article>${post('bob')}</article></article>
   <article>${post('outside')}</article><div role="dialog"><article>${post('alice')}</article></div>
   <article style="margin-top:200vh">${post('alice')}</article>`;
@@ -75,13 +76,13 @@ try {
   const count = 'document.querySelectorAll(".iamreal-badge").length';
   assert.equal(await page.evaluate(count), 0);
   await worker.evaluate('finish()');
-  await page.wait(count + ' === 2');
-  assert.deepEqual(await worker.evaluate('reads.at(-1)'), [['alice', 'bob'], false]);
+  await page.wait(count + ' === 3');
+  assert.deepEqual(await worker.evaluate('reads.at(-1)'), [['alice', 'bob', 'outside'], false]);
   assert.equal(await page.evaluate('document.querySelector(".iamreal-badge").shadowRoot'), null);
   await page.evaluate(`window.postMessage({type: 'IAMREAL_READ', names: ['outside'], details: true}, '*')`);
   await page.evaluate('document.querySelector(".iamreal-badge").remove()');
-  await page.wait(count + ' === 2');
-  assert.ok(await worker.evaluate('reads.every(([names, detail]) => !detail && !names.includes("outside"))'));
+  await page.wait(count + ' === 3');
+  assert.ok(await worker.evaluate('reads.every(([, detail]) => !detail)'));
   const point = await page.evaluate(`(() => {
     const { left, top, width, height } = document.querySelector('.iamreal-badge').getBoundingClientRect();
     return { x: left + width / 2, y: top + height / 2 };
@@ -90,6 +91,11 @@ try {
   const dom = async () => JSON.stringify(await page.command('DOM.getDocument', { depth: -1, pierce: true }));
   await until(async () => (await dom()).includes('https://iamreal.tw/p/7K2Q9FM4X3'), 'second proof');
   assert.deepEqual(await worker.evaluate('reads.filter(([, detail]) => detail)'), [[['alice'], true]]);
+  assert.ok(await page.evaluate(`(() => {
+    const badge = document.querySelector('.iamreal-badge');
+    const { left, bottom } = badge.getBoundingClientRect();
+    return document.elementFromPoint(left + 20, bottom + 30) === badge;
+  })()`), 'details open below the badge');
   const details = await dom();
   assert.ok(details.includes('Artist A') && details.includes('Artist B'));
   assert.equal(details.match(/data:image\/png;base64,/g)?.length, 3); // Badge and both proofs.
@@ -97,6 +103,22 @@ try {
   assert.match(details, /https:\/\/www\.threads\.com\/@alice/);
   assert.doesNotMatch(details, /hidden_old/);
   assert.equal(await worker.evaluate('calls.length'), 5);
+  // A location arriving with the details open moves the badge. They must reopen.
+  await page.evaluate(`(() => {
+    const place = document.createElement('span');
+    place.className = 'threads-profile-info-badge';
+    place.textContent = 'Taiwan';
+    document.querySelector('.iamreal-badge').after(place);
+  })()`);
+  await page.wait('document.querySelector(".iamreal-badge").previousElementSibling.matches(".threads-profile-info-badge")');
+  await until(async () => !(await dom()).includes('https://iamreal.tw/p/7K2Q9FM4X3'), 'details closed by the move');
+  const moved = await page.evaluate(`(() => {
+    const { left, top, width, height } = document.querySelector('.iamreal-badge').getBoundingClientRect();
+    return { x: left + width / 2, y: top + height / 2 };
+  })()`);
+  await page.command('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
+  await page.command('Input.dispatchMouseEvent', { type: 'mouseMoved', ...moved });
+  await until(async () => (await dom()).includes('https://iamreal.tw/p/7K2Q9FM4X3'), 'details after the move');
   // Expire the snapshot with a detail open. A withdrawn listing removes all
   // copies of the image, while the same summary still permits both proofs.
   await worker.evaluate('listed = false; finish = null; const now = Date.now; Date.now = () => now() + 86401000; void 0');
@@ -108,7 +130,7 @@ try {
   await page.wait(count + ' === 0');
   assert.ok(!(await dom()).includes('Artist A'));
   await worker.evaluate('Date.now = now; finish()');
-  await page.wait(count + ' === 2');
+  await page.wait(count + ' === 3');
   await page.command('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
   await page.command('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
   await until(async () => (await dom()).includes('https://iamreal.tw/p/7K2Q9FM4X3'), 'text-only details');
@@ -121,7 +143,7 @@ try {
   await page.evaluate('document.querySelector("body > article:last-of-type a").href = "/@outside"');
   await page.wait(count + ' === 0');
   await page.evaluate('scrollTo(0, 0)');
-  await page.wait(count + ' === 2');
+  await page.wait(count + ' === 3');
   await popup.evaluate('iamrealToggle.click()');
   await page.wait(count + ' === 0');
   assert.equal(await worker.evaluate('calls.length'), 9);

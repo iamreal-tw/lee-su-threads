@@ -10,7 +10,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-it('only forwards bounded, allowlisted requests from this extension in a top-level Threads tab', async () => {
+it('only forwards bounded, well-formed requests from this extension in a top-level Threads tab', async () => {
   let dispatch;
   const runtime = { id: 'test', onMessage: { addListener: fn => { dispatch = fn; } } };
   const meta = { version: 'v1', synced: Date.now(), asOf: null };
@@ -19,7 +19,7 @@ it('only forwards bounded, allowlisted requests from this extension in a top-lev
     storage: { get: async () => ({ iamreal: { enabled: true, version: 'v1' } }) },
     database,
   });
-  listenForReads(runtime, sync, new Set(['alice', 'bob']));
+  listenForReads(runtime, sync);
   const tab = { id: 'test', url: 'https://www.threads.com/@alice/post/1', tab: { id: 3 }, frameId: 0 };
   const request = { type: 'IAMREAL_READ', names: ['alice', 'bob'], details: false, version: 'v1' };
   const respond = vi.fn();
@@ -27,7 +27,7 @@ it('only forwards bounded, allowlisted requests from this extension in a top-lev
     { url: 'https://www.threads.com.example.org/' }, { url: 'chrome-extension://test/popup.html' }]) {
     expect(dispatch(request, { ...tab, ...override }, respond)).toBe(false);
   }
-  for (const override of [{ names: [] }, { names: ['elsewhere'] }, { names: 'alice' },
+  for (const override of [{ names: [] }, { names: ['Alice'] }, { names: ['@alice'] }, { names: ['alice', null] }, { names: 'alice' },
     { names: Array(51).fill('alice') }, { details: true }, { details: 1 }, { version: null }]) {
     expect(dispatch({ ...request, ...override }, tab, respond)).toBe(false);
   }
@@ -49,7 +49,7 @@ it('names proofs without a test label in all five languages', () => {
   });
 });
 
-it('batches only visible test authors, reads details on demand and drops stale views on change', async () => {
+it('batches every visible author, reads details on demand and drops stale views on change', async () => {
   const { watchThreads } = await import('../src/iamreal-sync/threads.js');
   let setting, changed, intersect;
   const storage = {
@@ -92,11 +92,11 @@ it('batches only visible test authors, reads details on demand and drops stale v
   const badges = () => document.querySelectorAll('.iamreal-badge').length;
   const row = { name: 'alice', count: 2, items: [{ last: '2020-09-01', switches: 2 }] };
   const result = { version: 'v1', synced: Date.now(), asOf: null, rows: [row] };
-  watchThreads(api, new Set(['alice', 'bob', 'carol']));
+  watchThreads(api);
   try {
     await vi.waitFor(() => expect(runtime.sendMessage).toHaveBeenCalledOnce());
     expect(runtime.sendMessage).toHaveBeenCalledWith({
-      type: 'IAMREAL_READ', names: ['alice', 'bob'], details: false, version: 'v1',
+      type: 'IAMREAL_READ', names: ['alice', 'bob', 'outsider'], details: false, version: 'v1',
     });
     expect(badges()).toBe(0);
     runtime.sendMessage.mockResolvedValue(result);
@@ -163,6 +163,84 @@ it('batches only visible test authors, reads details on demand and drops stale v
   }
   expect(runtime.onMessage.removeListener).toHaveBeenCalledWith(changed);
   expect(badges()).toBe(0);
+});
+
+it('keeps the proof after the location without another read when the location arrives late', async () => {
+  const { watchFeed } = await import('../src/lib/iamreal/feed.js');
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(callback) { this.callback = callback; }
+    observe(target) { this.callback([{ target, isIntersecting: true }]); }
+    disconnect() {}
+    unobserve() {}
+  });
+  document.body.innerHTML = `<article><div><a href="/@alice">alice</a>
+    <span><a href="/@alice/post/abc"><time>1h</time></a></span><span id="author">· Author</span></div></article>`;
+  const span = document.querySelector('span');
+  const host = document.createElement('span');
+  host.className = 'iamreal-badge';
+  const dismiss = vi.fn();
+  const read = vi.fn().mockResolvedValue({ synced: Date.now(), rows: [{ name: 'alice' }] });
+  const stop = watchFeed({ read, status() {}, render: () => ({ host, dismiss }) });
+  try {
+    await vi.waitFor(() => expect(host.previousSibling).toBe(span.firstChild));
+    const button = document.createElement('button');
+    button.className = 'threads-fetch-btn';
+    span.after(button);
+    await vi.waitFor(() => expect(host.previousSibling).toBe(button));
+    const place = document.createElement('span');
+    place.className = 'threads-profile-info-badge';
+    // The extension keeps the button, hidden, after the location it fetched.
+    button.before(place);
+    button.style.display = 'none';
+    await vi.waitFor(() => expect(host.previousSibling).toBe(button));
+    expect(place.nextSibling).toBe(button);
+    expect(host.nextSibling.id).toBe('author');
+    dismiss.mockClear();
+    button.remove();
+    host.remove();
+    await vi.waitFor(() => expect(host.previousSibling).toBe(place));
+    expect(dismiss).toHaveBeenCalledOnce();
+    expect(read).toHaveBeenCalledOnce();
+  } finally {
+    stop();
+  }
+});
+
+it.each([
+  ['outside a post link that contains the location',
+    `<a href="/@alice">alice</a><a id="last" href="/@alice/post/abc"><span><time>1h</time></span>
+      <span class="threads-profile-info-badge"></span></a>`, 1],
+  ['without reordering two authors that share a location',
+    `<span><b><a href="/@alice">alice</a><a href="/@alice/post/a"><time>1h</time></a></b>
+      <b><a href="/@bob">bob</a><a href="/@bob/post/b"><time>1h</time></a></b></span
+      ><span id="last" class="threads-profile-info-badge"></span>`, 2],
+])('places proofs %s', async (_, html, count) => {
+  const { watchFeed } = await import('../src/lib/iamreal/feed.js');
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(callback) { this.callback = callback; }
+    observe(target) { this.callback([{ target, isIntersecting: true }]); }
+    disconnect() {}
+    unobserve() {}
+  });
+  document.body.innerHTML = '<article><div>' + html + '</div></article>';
+  const dismiss = vi.fn();
+  const stop = watchFeed({
+    read: async names => ({ synced: Date.now(), rows: names.map(name => ({ name })) }),
+    status() {},
+    render: () => {
+      const host = document.createElement('span');
+      host.className = 'iamreal-badge';
+      return { host, dismiss };
+    },
+  });
+  try {
+    await vi.waitFor(() => expect(document.querySelectorAll('.iamreal-badge')).toHaveLength(count));
+    expect(document.querySelector('#last').nextSibling.className).toBe('iamreal-badge');
+    await new Promise(resolve => setTimeout(resolve, 100)); // Several frames, to catch a loop.
+    expect(dismiss).not.toHaveBeenCalled();
+  } finally {
+    stop();
+  }
 });
 
 it('shows local artwork with its credit and falls back to text for unavailable or disallowed images', async () => {

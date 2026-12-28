@@ -2,7 +2,7 @@
 
 [第 7 號工作票](https://github.com/iamreal-tw/lee-su-threads/issues/7) · 首次驗收 2026-12-18 16:20–16:39（外掛基準 `4689216`） · 補驗 12/19 06:53–06:54（台灣時間）
 
-以下是當時連測試站的紀錄。[第 16 號工作票](https://github.com/iamreal-tw/lee-su-threads/issues/16)之後，建置預設連正式站 `iamreal.tw` 和 `data.iamreal.tw`。用目前的建置重現時，重現步驟和操作細節裡的測試站與兩個測試網域都要換成正式站的。網址集中在 [site.js](../../src/lib/iamreal/site.js)。
+以下是當時連測試站的紀錄。[第 16 號工作票](https://github.com/iamreal-tw/lee-su-threads/issues/16)之後，建置預設連正式站 `iamreal.tw` 和 `data.iamreal.tw`。用目前的建置重現時，重現步驟和操作細節裡的測試站與兩個測試網域都要換成正式站的。網址集中在 [site.js](../../src/lib/iamreal/site.js)。建置也不再限定測試帳號，會在總覽裡每個可顯示的帳號旁顯示小卡。
 
 Chrome for Testing 和 Firefox 都能整批同步測試站的三張證明。兩位作者分別顯示一張、兩張，雙卡收合成首張加「＋1 張」。三張的編號、過卡日、署名和縮圖都與測試站相符。
 
@@ -68,7 +68,7 @@ Chrome for Testing 和 Firefox 都能整批同步測試站的三張證明。兩�
 ```sh
 npm ci --ignore-scripts
 npm test
-IAMREAL_TEST_ACCOUNTS=alice,bob npm run build:iamreal-sync
+npm run build:iamreal-sync
 export CHROMIUM="/path/to/Google Chrome for Testing"
 node scripts/check-iamreal-sync.js
 node scripts/check-iamreal-display.js
@@ -76,7 +76,7 @@ node scripts/check-iamreal-display.js
 
 本次 22 個測試檔共 315 項通過，兩個腳本也通過。單元測試另涵蓋五張、短編號碰撞、未知授權、壞檔、離線、304、429 和中斷恢復。
 
-1. 另建兩個隔離設定檔，先阻擋外連，再載入 `dist/iamreal-sync/chrome` 或 `dist/iamreal-sync/firefox/manifest.json`。在測試版設定頁切換同步。比對實站時，只放行兩個測試網域，將建置參數改成獲准的測試帳號，不把該建置或名單存入版本庫。
+1. 另建兩個隔離設定檔，先阻擋外連，再載入 `dist/iamreal-sync/chrome` 或 `dist/iamreal-sync/firefox/manifest.json`。在測試版設定頁切換同步。比對實站時，只放行兩個測試網域。
 2. 參照 [固定貼文腳本](../../scripts/check-iamreal-display.js) 的文件攔截方式，在兩分頁各放兩個 article。每個作者列依序放個人檔案連結與包住 time 的貼文連結。用實站資料時，保留背景的原生 fetch。逐一比對測試站 `/threads/@<帳號>` 及 `/p/<前十碼>`。重查檔案雜湊，有異動就重取同一批再驗。
 3. 合成情境只在本機替換下載回應。用兩張同填 alice 的卡，末次過卡設為測試日往前 90、91 天，歷史前兩段均設為 null，總數為 1、2。依序給較舊卡的完整編號、結束其宣告、改填 bob、全部停顯、清空設定，再讓明細帶可見舊名。每步讓背景判定同步已滿 24 小時，完成前恢復時鐘，核對上表。另將清單清空，最後延遲總覽並關閉。前述兩個腳本只涵蓋其中一部分。
 
@@ -116,7 +116,7 @@ node scripts/check-iamreal-display.js
 | Firefox | 100,000 | 28／33 | 5313／6314 | 3／4 | 1／2 | 33／35 |
 
 - 建索引從重播已解壓的內容到 IndexedDB 交易完成，含解析、過濾與解圖。重開資料庫含讀取版本和首批 20 人。批次均命中。小卡從插入可見作者列到偵測到小卡後的下一幀，使用實際的 watchFeed 和 createBadge，未跨擴充訊息通道，也未等到每個像素都畫完。
-- **另測完整重啟。** 用同一伺服器提供的五個檔案做本機回應，允許 `sample_00000` 至 `sample_00019`，首次同步後關閉瀏覽器。沿用相同設定檔及外掛 ID，從啟動行程計到本機貼文出現 20 個小卡節點。含自動化接線、開設定頁、Firefox 暫載與導覽。每次核對同步時間不變、0 次重抓。這一步不在前景頁面計時內，操作如下。
+- **另測完整重啟。** 用同一伺服器提供的五個檔案做本機回應，允許 `sample_00000` 至 `sample_00019`（現在的建置沒有名單，不用這一步），首次同步後關閉瀏覽器。沿用相同設定檔及外掛 ID，從啟動行程計到本機貼文出現 20 個小卡節點。含自動化接線、開設定頁、Firefox 暫載與導覽。每次核對同步時間不變、0 次重抓。這一步不在前景頁面計時內，操作如下。
   1. 取伺服器輸出的本機網址，把 `/<卡數>/summary.jsonl`、`/<卡數>/account-owner-settings.jsonl`、`/<卡數>/face-map.jsonl`、`/faces/index.jsonl`、`/bear.png` 的解壓後內容依檔名放入臨時副本。背景測試程式將 `/summary/*` 對到 summary.jsonl，`/face-img/*` 對到 bear.png，其餘三檔沿用檔名。用原生 fetch 讀 `browserAPI.runtime.getURL(檔名)`，每次讀取計數。
   2. 以設定頁的 `browserAPI.runtime.sendMessage({type: "IAMREAL_STATUS"})` 記下 ready 時的 synced。完全退出瀏覽器，保留設定檔。以單調時鐘在啟動行程前開始計時，再裝入同路徑測試版、開設定頁與攔截的本機貼文頁，讓 20 列都在視窗內。當 `document.querySelectorAll(".iamreal-badge").length` 首次為 20 即停止。比對 synced 和背景讀檔次數，每組重開三次。
 - 依執行順序，Chrome 一萬張為 1850、2349、2350 ms，十萬張為 2338、2843、2415 ms。Firefox 一萬張為 2068、2064、2087 ms，十萬張為 2179、2118、2103 ms。每組只有三次，不推估尾端延遲。

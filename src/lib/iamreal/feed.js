@@ -47,9 +47,30 @@ function anchor(time) {
   return time.closest('a') || time.closest('span') || time;
 }
 
+// The location badge, or the button that fetches it, may arrive after ours.
+// content.js and postUI.js insert them beside the span that holds the time.
+// Stay outside the post link even when that span is inside it.
+function placement(time) {
+  let last = anchor(time);
+  const outer = time.closest('span') || time.parentElement;
+  let next = (outer.contains(last) ? outer : last).nextElementSibling;
+  while (next?.matches('.threads-profile-info-badge, .threads-fetch-btn, .iamreal-badge')) {
+    if (!next.matches('.iamreal-badge')) last = next;
+    next = next.nextElementSibling;
+  }
+  return last;
+}
+
+// Authors sharing a row can follow the same location. Any order will do.
+function follows(host, last) {
+  let previous = host.previousSibling;
+  while (previous !== last && previous?.matches?.('.iamreal-badge')) previous = previous.previousSibling;
+  return previous === last;
+}
+
 // The page never receives a list of proofs. Only visible time elements can
 // initiate a local lookup; history is requested separately on interaction.
-export function watchFeed({ read, render, status, accounts }) {
+export function watchFeed({ read, render, status }) {
   const tracked = new Map();
   let disposed = false;
   let revision = 0;
@@ -116,7 +137,7 @@ export function watchFeed({ read, render, status, accounts }) {
         }
         return detail;
       });
-      anchor(time).after(entry.badge.host);
+      placement(time).after(entry.badge.host);
     }
   }
   const visibility = new IntersectionObserver(changes => {
@@ -146,12 +167,19 @@ export function watchFeed({ read, render, status, accounts }) {
       const entry = tracked.get(time);
       if (!entry.visible) continue;
       const { name, row } = authorRow(time) ?? {};
-      if (!name || (accounts && !accounts.has(name)) || rows.has(row)) {
+      if (!name || rows.has(row)) {
         if (entry.name) remove(entry);
         continue;
       }
       rows.add(row);
-      if (name === entry.name && (!entry.badge || entry.badge.host.previousSibling === anchor(time))) continue;
+      if (name === entry.name) {
+        const last = placement(time);
+        if (entry.badge && !follows(entry.badge.host, last)) {
+          entry.badge.dismiss(); // Moving the host hides an open popover.
+          last.after(entry.badge.host);
+        }
+        continue;
+      }
       remove(entry);
       entry.name = name;
       pending.push({ time, name, entry });
