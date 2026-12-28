@@ -47,7 +47,7 @@ runtime.onMessage.addListener((message, sender, respond) => {
   return true;
 });
 
-listenForReads(runtime, sync, new Set(__IAMREAL_TEST_ACCOUNTS__));
+listenForReads(runtime, sync);
 
 // Finish a purge interrupted by worker shutdown, even with no popup open.
 // A failed storage read is retried on the next status request.

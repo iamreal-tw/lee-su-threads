@@ -4,13 +4,13 @@ import { build } from 'esbuild';
 import { cp, readFile, writeFile } from 'node:fs/promises';
 
 export async function buildProofExtension({
-  variant, entryPoints, messages, prefix, nameKey, firefoxId, define, contentScript, hostPermissions = [],
+  variant, entryPoints, messages, prefix, nameKey, firefoxId, contentScript, hostPermissions = [],
 }) {
   for (const browser of ['chrome', 'firefox']) {
     const outdir = 'dist/' + variant + '/' + browser;
     await cp('dist/' + browser, outdir, { recursive: true });
     await build({
-      entryPoints, outdir, define, bundle: true, format: 'iife', target: ['chrome90', 'firefox90'],
+      entryPoints, outdir, bundle: true, format: 'iife', target: ['chrome90', 'firefox90'],
       loader: { '.png': 'dataurl', '.css': 'text' }, sourcemap: true,
     });
     const manifestPath = outdir + '/manifest.json';

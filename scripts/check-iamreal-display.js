@@ -1,4 +1,4 @@
-// IAMREAL_TEST_ACCOUNTS=alice,bob npm run build:iamreal-sync
+// npm run build:iamreal-sync
 // CHROMIUM=/path/to/chromium node scripts/check-iamreal-display.js
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -75,13 +75,13 @@ try {
   const count = 'document.querySelectorAll(".iamreal-badge").length';
   assert.equal(await page.evaluate(count), 0);
   await worker.evaluate('finish()');
-  await page.wait(count + ' === 2');
-  assert.deepEqual(await worker.evaluate('reads.at(-1)'), [['alice', 'bob'], false]);
+  await page.wait(count + ' === 3');
+  assert.deepEqual(await worker.evaluate('reads.at(-1)'), [['alice', 'bob', 'outside'], false]);
   assert.equal(await page.evaluate('document.querySelector(".iamreal-badge").shadowRoot'), null);
   await page.evaluate(`window.postMessage({type: 'IAMREAL_READ', names: ['outside'], details: true}, '*')`);
   await page.evaluate('document.querySelector(".iamreal-badge").remove()');
-  await page.wait(count + ' === 2');
-  assert.ok(await worker.evaluate('reads.every(([names, detail]) => !detail && !names.includes("outside"))'));
+  await page.wait(count + ' === 3');
+  assert.ok(await worker.evaluate('reads.every(([, detail]) => !detail)'));
   const point = await page.evaluate(`(() => {
     const { left, top, width, height } = document.querySelector('.iamreal-badge').getBoundingClientRect();
     return { x: left + width / 2, y: top + height / 2 };
@@ -108,7 +108,7 @@ try {
   await page.wait(count + ' === 0');
   assert.ok(!(await dom()).includes('Artist A'));
   await worker.evaluate('Date.now = now; finish()');
-  await page.wait(count + ' === 2');
+  await page.wait(count + ' === 3');
   await page.command('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
   await page.command('Input.dispatchMouseEvent', { type: 'mouseMoved', ...point });
   await until(async () => (await dom()).includes('https://iamreal.tw/p/7K2Q9FM4X3'), 'text-only details');
@@ -121,7 +121,7 @@ try {
   await page.evaluate('document.querySelector("body > article:last-of-type a").href = "/@outside"');
   await page.wait(count + ' === 0');
   await page.evaluate('scrollTo(0, 0)');
-  await page.wait(count + ' === 2');
+  await page.wait(count + ' === 3');
   await popup.evaluate('iamrealToggle.click()');
   await page.wait(count + ' === 0');
   assert.equal(await worker.evaluate('calls.length'), 9);

@@ -49,7 +49,7 @@ function anchor(time) {
 
 // The page never receives a list of proofs. Only visible time elements can
 // initiate a local lookup; history is requested separately on interaction.
-export function watchFeed({ read, render, status, accounts }) {
+export function watchFeed({ read, render, status }) {
   const tracked = new Map();
   let disposed = false;
   let revision = 0;
@@ -146,7 +146,7 @@ export function watchFeed({ read, render, status, accounts }) {
       const entry = tracked.get(time);
       if (!entry.visible) continue;
       const { name, row } = authorRow(time) ?? {};
-      if (!name || (accounts && !accounts.has(name)) || rows.has(row)) {
+      if (!name || rows.has(row)) {
         if (entry.name) remove(entry);
         continue;
       }

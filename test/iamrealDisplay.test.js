@@ -10,7 +10,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-it('only forwards bounded, allowlisted requests from this extension in a top-level Threads tab', async () => {
+it('only forwards bounded, well-formed requests from this extension in a top-level Threads tab', async () => {
   let dispatch;
   const runtime = { id: 'test', onMessage: { addListener: fn => { dispatch = fn; } } };
   const meta = { version: 'v1', synced: Date.now(), asOf: null };
@@ -19,7 +19,7 @@ it('only forwards bounded, allowlisted requests from this extension in a top-lev
     storage: { get: async () => ({ iamreal: { enabled: true, version: 'v1' } }) },
     database,
   });
-  listenForReads(runtime, sync, new Set(['alice', 'bob']));
+  listenForReads(runtime, sync);
   const tab = { id: 'test', url: 'https://www.threads.com/@alice/post/1', tab: { id: 3 }, frameId: 0 };
   const request = { type: 'IAMREAL_READ', names: ['alice', 'bob'], details: false, version: 'v1' };
   const respond = vi.fn();
@@ -27,7 +27,7 @@ it('only forwards bounded, allowlisted requests from this extension in a top-lev
     { url: 'https://www.threads.com.example.org/' }, { url: 'chrome-extension://test/popup.html' }]) {
     expect(dispatch(request, { ...tab, ...override }, respond)).toBe(false);
   }
-  for (const override of [{ names: [] }, { names: ['elsewhere'] }, { names: 'alice' },
+  for (const override of [{ names: [] }, { names: ['Alice'] }, { names: ['@alice'] }, { names: ['alice', null] }, { names: 'alice' },
     { names: Array(51).fill('alice') }, { details: true }, { details: 1 }, { version: null }]) {
     expect(dispatch({ ...request, ...override }, tab, respond)).toBe(false);
   }
@@ -49,7 +49,7 @@ it('names proofs without a test label in all five languages', () => {
   });
 });
 
-it('batches only visible test authors, reads details on demand and drops stale views on change', async () => {
+it('batches every visible author, reads details on demand and drops stale views on change', async () => {
   const { watchThreads } = await import('../src/iamreal-sync/threads.js');
   let setting, changed, intersect;
   const storage = {
@@ -92,11 +92,11 @@ it('batches only visible test authors, reads details on demand and drops stale v
   const badges = () => document.querySelectorAll('.iamreal-badge').length;
   const row = { name: 'alice', count: 2, items: [{ last: '2020-09-01', switches: 2 }] };
   const result = { version: 'v1', synced: Date.now(), asOf: null, rows: [row] };
-  watchThreads(api, new Set(['alice', 'bob', 'carol']));
+  watchThreads(api);
   try {
     await vi.waitFor(() => expect(runtime.sendMessage).toHaveBeenCalledOnce());
     expect(runtime.sendMessage).toHaveBeenCalledWith({
-      type: 'IAMREAL_READ', names: ['alice', 'bob'], details: false, version: 'v1',
+      type: 'IAMREAL_READ', names: ['alice', 'bob', 'outsider'], details: false, version: 'v1',
     });
     expect(badges()).toBe(0);
     runtime.sendMessage.mockResolvedValue(result);
